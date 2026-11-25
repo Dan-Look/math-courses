@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strange Functions Explorer</title>
+<style>
+  :root{
+    --bg:#f5f6f8; --panel:#fff; --ink:#1f2937; --muted:#6b7280; --line:#e5e7eb;
+    --accent:#2563eb; --bad:#dc2626;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px;background:var(--bg);color:var(--ink)}
+  header{display:flex;align-items:center;gap:22px;padding:10px 20px;background:var(--panel);border-bottom:1px solid var(--line);min-height:66px}
+  h1{font-size:20px;margin:0;font-weight:650;white-space:nowrap}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap}
+  .tab{border:1px solid var(--line);background:#fff;padding:8px 14px;border-radius:8px;font-size:16px;cursor:pointer}
+  .tab.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .banner{grid-column:1/-1;background:var(--panel);border:1px solid var(--line);border-radius:12px;
+          display:flex;flex-wrap:wrap;align-items:center;justify-content:center;column-gap:40px;row-gap:4px;
+          padding:12px 24px;overflow:hidden}
+  .fname{font-size:clamp(16px,1.6vw,22px);font-weight:650;color:var(--ink);white-space:nowrap}
+  .pw{display:inline-flex;align-items:center;gap:.33em;font-size:30px;font-family:Georgia,"Times New Roman",serif;white-space:nowrap}
+  .brace{font-size:2.8em;font-weight:200;line-height:.9;transform:scaleX(.6);margin:0 -.1em}
+  .cases{display:grid;grid-template-columns:auto auto;column-gap:.9em;row-gap:.1em;align-items:center}
+  .cases>span{white-space:nowrap}
+  .frac{display:inline-flex;flex-direction:column;align-items:center;font-size:.8em;line-height:1.05;vertical-align:middle;margin:0 2px}
+  .frac>span:first-child{border-bottom:1.5px solid currentColor;padding:0 3px}
+  main{display:grid;grid-template-columns:clamp(240px,18vw,280px) 1fr;gap:16px;padding:16px;height:calc(100vh - 66px);min-height:560px}
+  aside{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px 12px 10px;overflow-y:auto}
+  section{padding:10px 0 14px;border-bottom:1px solid var(--line)}
+  h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:4px 0 8px;font-weight:650}
+  .row{display:flex;align-items:center;gap:10px;margin:8px 0}
+  .row label{min-width:44px;font-size:15px}
+  .row input[type=range]{flex:1;min-width:0;accent-color:var(--accent)}
+  input.num{width:64px;padding:5px 7px;font-size:15px;border:1px solid #d1d5db;border-radius:6px;font-family:inherit}
+  input.wide{flex:1;min-width:0;padding:6px 8px;font-size:15px;border:1px solid #d1d5db;border-radius:6px;font-family:inherit}
+  input.bad{border-color:var(--bad);background:#fef2f2}
+  .btns{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;align-items:center}
+  button{font:inherit;font-size:15px;padding:6px 10px;border-radius:7px;border:1px solid #d1d5db;background:#f9fafb;color:var(--ink);cursor:pointer}
+  button:hover{background:#eef2ff;border-color:#c7d2fe}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.primary:hover{background:#1d4ed8}
+  .readout{font-size:15px;background:#f9fafb;border-radius:7px;padding:7px 9px;min-height:1.7em;line-height:1.45}
+  .readout:empty{display:none}
+  .small{font-size:13px;color:var(--muted);line-height:1.4;margin:6px 0 0}
+  .chk{display:flex;gap:8px;align-items:center;font-size:15px;margin:10px 0 4px;cursor:pointer}
+  .chk input{width:17px;height:17px;accent-color:var(--accent)}
+  .dim{opacity:.45}
+  .viz{display:grid;grid-template-columns:3fr 2fr;grid-template-rows:auto 1fr;gap:16px;min-height:0}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;position:relative;min-height:0}
+  .card canvas{position:absolute;inset:0;width:100%;height:100%}
+</style>
+</head>
+<body>
+<header>
+  <h1>Strange Functions</h1>
+  <div class="tabs" id="tabs"></div>
+</header>
+
+<main>
+  <aside>
+    <section>
+      <h2>Build the graph</h2>
+      <div class="row">
+        <label for="Q">Max q</label>
+        <input type="range" id="Q" min="1" max="80" step="1">
+        <input type="number" id="Qn" class="num" min="1" max="80" step="1">
+      </div>
+      <div id="buildDenom">
+        <div class="btns">
+          <button id="nextQ" class="primary">Next q</button>
+          <button id="playQ">▶ Play</button>
+          <button id="revealQ">Reveal all</button>
+          <button id="resetQ">Reset</button>
+        </div>
+        <div class="readout" id="buildRead"></div>
+      </div>
+    </section>
+
+
+    <section style="border-bottom:none">
+      <h2>Approach a point <i>a</i></h2>
+      <div class="row">
+        <label for="a"><i>a</i></label>
+        <input type="range" id="a" step="0.01">
+        <input type="text" id="an" class="num">
+      </div>
+      <div class="btns" id="presets"></div>
+      <div class="readout" id="aRead"></div>
+      <label class="chk"><input type="checkbox" id="seqOn"><span>Show sequences</span></label>
+      <div id="seqCtl">
+        <div class="btns">
+          <button id="seqStep" class="primary">Step</button>
+          <button id="seqPlay">▶ Play</button>
+          <button id="seqReset">Reset</button>
+          <span id="nRead" style="margin-left:6px;font-size:15px"></span>
+        </div>
+        <div class="readout" id="seqRead"></div>
+        <p class="small">r<sub>n</sub> = (⌈n²a⌉ − 1)/n² is rational.<br>
+        i<sub>n</sub> = a + √2/(4n²) is irrational (a + 1/(4n²) when a is irrational).</p>
+      </div>
+    </section>
+
+  </aside>
+
+  <div class="viz">
+    <div class="banner" id="formula"></div>
+    <div class="card"><canvas id="main"></canvas></div>
+    <div class="card"><canvas id="seq"></canvas></div>
+  </div>
+</main>
+
+<script>
+/* ---------------- constants ---------------- */
+const C = {rat:'#ea580c', irr:'#2563eb', seqR:'#7c3aed', seqI:'#0d9488',
+           bad:'#dc2626', axis:'#9ca3af', grid:'#eef0f3', frame:'#d1d5db', ink:'#1f2937', muted:'#6b7280'};
+const NMAX = 30, LIFT_MS = 700;
+const FONT = 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+
+const T4  = [[0,'0'],[0.25,'1/4'],[0.5,'1/2'],[0.75,'3/4'],[1,'1']];
+const TPM = [[-1,'−1'],[-0.5,'−1/2'],[0,'0'],[0.5,'1/2'],[1,'1']];
+
+const IRR = {'√2/2':Math.SQRT1_2,'1/√2':Math.SQRT1_2,'-√2/2':-Math.SQRT1_2,'-1/√2':-Math.SQRT1_2,
+  'π/4':Math.PI/4,'-π/4':-Math.PI/4,'√2-1':Math.SQRT2-1,'1/π':1/Math.PI,'√3/2':Math.sqrt(3)/2,
+  '-√3/2':-Math.sqrt(3)/2,'π/6':Math.PI/6,'e/4':Math.E/4,'1/e':1/Math.E,'√2/4':Math.SQRT2/4,'-√2/4':-Math.SQRT2/4};
+const IRR_LABEL = {'1/√2':'√2/2','-1/√2':'-√2/2'};
+
+/* ---------------- number helpers ---------------- */
+function gcd(a,b){a=Math.abs(a);b=Math.abs(b);while(b){const t=a%b;a=b;b=t;}return a;}
+function R(p,q){ if(q<0){p=-p;q=-q;} const g=gcd(p,q)||1; return {rat:true,p:p/g,q:q/g}; }
+function num(a){ return a.rat ? a.p/a.q : a.v; }
+function minus(s){ return String(s).replace(/-/g,'−'); }
+function fracStr(p,q){ return minus(q===1 ? String(p) : p+'/'+q); }
+function numStr(a){ return a.rat ? fracStr(a.p,a.q) : a.label; }
+function floorDiv(m,q){ return (m - (((m%q)+q)%q))/q; }   // exact integer floor(m/q), q>0
+function fmt(v){ if(v>=0.1) return String(+v.toFixed(3)); return String(Number(v.toPrecision(3))); }
+function ease(u){ u=Math.max(0,Math.min(1,u)); return u<0.5 ? 4*u*u*u : 1-Math.pow(-2*u+2,3)/2; }
+
+function parseNum(str){
+  let s = String(str).replace(/\s+/g,'').replace(/[−–]/g,'-').toLowerCase()
+          .replace(/sqrt\(?(\d+)\)?/g,'√$1').replace(/pi/g,'π');
+  if (s in IRR){ return {rat:false, v:IRR[s], label:minus(IRR_LABEL[s]||s)}; }
+  let m = s.match(/^(-?\d+)\/(-?\d+)$/);
+  if (m){ const p=parseInt(m[1],10), q=parseInt(m[2],10); if(q===0) return null;
+          const r=R(p,q); r.raw=minus(p+'/'+q); return r; }
+  m = s.match(/^(-?)(\d*)\.?(\d*)$/);
+  if (m && (m[2]||m[3])){ const dec=m[3]||''; if(dec.length>9) return null;
+          const q=Math.pow(10,dec.length); const p=parseInt((m[2]||'0')+dec,10)*(m[1]?-1:1);
+          const r=R(p,q); r.raw=minus(String(str).trim()); return r; }
+  return null;
+}
+
+/* ---------------- the functions ---------------- */
+const pw = (name, lhs, v1, c1, v2, c2) =>
+  `<span class="fname">${name}</span><span class="pw"><span>${lhs} =</span><span class="brace">{</span>`
+  + `<span class="cases"><span>${v1}</span><span>${c1}</span><span>${v2}</span><span>${c2}</span></span></span>`;
+const FR = (a,b) => `<span class="frac"><span>${a}</span><span>${b}</span></span>`;
+
+const FUNCS = {
+  dirichlet:{
+    tab:'Dirichlet', letter:'D', gen:[0,1], view:{x0:-0.04,x1:1.04,y0:-0.2,y1:1.2},
+    xt:T4, yt:[[0,'0'],[0.5,'1/2'],[1,'1']], build:'denom',
+    fr:(p,q)=>1, frs:(p,q)=>'1',
+    presets:['1/2','2/3','√2/2','π/4'], a0:'1/2',
+    formula: pw('Dirichlet function', '<i>D</i>(<i>x</i>)', '1,', 'if <i>x</i> ∈ ℚ', '0,', 'if <i>x</i> ∉ ℚ')
+  },
+  xq:{
+    tab:'x on ℚ, 0 off ℚ', letter:'f', gen:[-1,1], view:{x0:-1.06,x1:1.06,y0:-1.12,y1:1.12},
+    xt:TPM, yt:TPM, build:'denom', selfVal:true,
+    fr:(p,q)=>p/q, frs:(p,q)=>fracStr(p,q),
+    presets:['0','1/2','−2/3','√2/2'], a0:'0',
+    formula: pw('A modified Dirichlet function', '<i>f</i>(<i>x</i>)', '<i>x</i>,', 'if <i>x</i> ∈ ℚ', '0,', 'if <i>x</i> ∉ ℚ')
+  },
+  thomae:{
+    tab:'Thomae (popcorn)', letter:'T', gen:[0,1], view:{x0:-0.04,x1:1.04,y0:-0.08,y1:1.1},
+    xt:T4, yt:T4, build:'denom',
+    fr:(p,q)=>1/q, frs:(p,q)=>q===1?'1':'1/'+q,
+    presets:['1/2','2/3','√2/2','π/4'], a0:'√2/2',
+    formula: pw('Thomae’s (popcorn) function', '<i>T</i>(<i>x</i>)', FR('1','<i>q</i>')+',', 'if <i>x</i> = '+FR('<i>p</i>','<i>q</i>')+' in lowest terms, <i>q</i> &gt; 0', '0,', 'if <i>x</i> ∉ ℚ')
+  }
+};
+function fval(F,a){ return a.rat ? F.fr(a.p,a.q) : 0; }
+function fstr(F,a){ return a.rat ? F.frs(a.p,a.q) : '0'; }
+
+function genPts(F,Q){
+  const [g0,g1]=F.gen, pts=[];
+  for(let q=1;q<=Q;q++) for(let p=Math.ceil(g0*q);p<=Math.floor(g1*q);p++)
+    if(gcd(p,q)===1) pts.push({p,q,x:p/q,y:F.fr(p,q)});
+  return pts;
+}
+
+/* sequences: r_n rational, i_n irrational, both -> a */
+// r_n = largest k/n^2 strictly below a (so r_n >= 0 whenever a > 0)
+function seqR(a,n){ const m=n*n; const c = a.rat ? -floorDiv(-m*a.p,a.q) : Math.ceil(m*a.v); return R(c-1,m); }
+function seqI(a,n){ return a.rat ? {rat:false,v:a.p/a.q + Math.SQRT2/(4*n*n)} : {rat:false,v:a.v + 1/(4*n*n)}; }
+
+
+/* ---------------- state ---------------- */
+function newState(k){
+  const F=FUNCS[k], a=parseNum(F.a0);
+  return {Q:30, pts:genPts(F,30), L:0, liftStart:{}, lastLabelQ:null, buildPlay:false, nextAt:0,
+          liftDur:{}, a, aText:F.a0, showSeq:false, n:0, seqT:0, seqPlay:false, seqNext:0};
+}
+const st={}; for(const k in FUNCS) st[k]=newState(k);
+let cur='dirichlet';
+const $=id=>document.getElementById(id);
+const F_=()=>FUNCS[cur], S_=()=>st[cur];
+
+function liftOf(S,F,q,now){
+  if (q>S.L) return 0;
+  const s0=S.liftStart[q]; if (s0===undefined) return 1;
+  return ease((now-s0)/(S.liftDur[q]||LIFT_MS));
+}
+
+/* ---------------- drawing helpers ---------------- */
+function setupCanvas(cv){
+  const dpr=window.devicePixelRatio||1, w=cv.clientWidth, h=cv.clientHeight;
+  if (cv.width!==Math.round(w*dpr) || cv.height!==Math.round(h*dpr)){ cv.width=Math.round(w*dpr); cv.height=Math.round(h*dpr); }
+  const ctx=cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,w,h);
+  return {ctx,w,h};
+}
+function frame(cv,V,M){
+  const {ctx,w,h}=setupCanvas(cv);
+  const P={l:M.l, r:w-M.r, t:M.t, b:h-M.b};
+  P.X=x=>P.l+(x-V.x0)/(V.x1-V.x0)*(P.r-P.l);
+  P.Y=y=>P.t+(V.y1-y)/(V.y1-V.y0)*(P.b-P.t);
+  return {ctx,w,h,P};
+}
+function line(ctx,x1,y1,x2,y2){ ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke(); }
+function dot(ctx,x,y,r,c){ ctx.beginPath(); ctx.arc(x,y,r,0,2*Math.PI); ctx.fillStyle=c; ctx.fill(); ctx.lineWidth=1.5; ctx.strokeStyle='#fff'; ctx.stroke(); }
+const SUBS='₀₁₂₃₄₅₆₇₈₉';
+function haloText(ctx,t,x,y){ ctx.save(); ctx.lineWidth=4; ctx.strokeStyle='rgba(255,255,255,0.9)'; ctx.lineJoin='round'; ctx.strokeText(t,x,y); ctx.restore(); ctx.fillText(t,x,y); }
+function sub(n){ return String(n).split('').map(d=>SUBS[+d]).join(''); }
+function tri(ctx,x,y,s,c,alpha){   // hollow triangle, apex at (x,y), pointing up at the axis
+  ctx.globalAlpha=alpha; ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x-s*0.75,y+s*1.3); ctx.lineTo(x+s*0.75,y+s*1.3); ctx.closePath();
+  ctx.fillStyle='#fff'; ctx.fill(); ctx.lineWidth=2; ctx.strokeStyle=c; ctx.stroke(); ctx.globalAlpha=1;
+}
+function axes(ctx,P,V,xt,yt,xname){
+  ctx.lineWidth=1; ctx.strokeStyle=C.grid;
+  for(const [x] of xt) line(ctx,P.X(x),P.t,P.X(x),P.b);
+  for(const [y] of yt) line(ctx,P.l,P.Y(y),P.r,P.Y(y));
+  ctx.strokeStyle=C.axis; ctx.lineWidth=1.3;
+  if (V.y0<0 && V.y1>0) line(ctx,P.l,P.Y(0),P.r,P.Y(0));
+  if (V.x0<0 && V.x1>0) line(ctx,P.X(0),P.t,P.X(0),P.b);
+  ctx.strokeStyle=C.frame; ctx.lineWidth=1; ctx.strokeRect(P.l,P.t,P.r-P.l,P.b-P.t);
+  ctx.fillStyle=C.muted; ctx.font='15px '+FONT;
+  ctx.textAlign='center'; ctx.textBaseline='top';
+  for(const [x,s] of xt) ctx.fillText(s,P.X(x),P.b+7);
+  ctx.textAlign='right'; ctx.textBaseline='middle';
+  for(const [y,s] of yt) ctx.fillText(s,P.l-8,P.Y(y));
+  ctx.font='italic 16px Georgia,serif'; ctx.textAlign='right'; ctx.textBaseline='top';
+  ctx.fillText(xname,P.r,P.b+26);
+}
+function legend(ctx,x,y,items,maxW){
+  let fs=14;
+  const width=()=>{ ctx.font=fs+'px '+FONT; let w=0; for(const it of items) w+=(it.t==='dot'?15:it.t==='line'?28:it.t==='dash'?30:0)+ctx.measureText(it.s).width+20; return w-20; };
+  while (maxW && fs>10 && width()>maxW) fs--;
+  ctx.font=fs+'px '+FONT; ctx.textBaseline='middle'; ctx.textAlign='left';
+  for(const it of items){
+    if (it.t==='dot'){ ctx.fillStyle=it.c; ctx.beginPath(); ctx.arc(x+5,y,5,0,2*Math.PI); ctx.fill(); x+=15; }
+    else if (it.t==='line'){ ctx.strokeStyle=it.c; ctx.lineWidth=3.5; ctx.lineCap='round'; line(ctx,x,y,x+20,y); x+=28; }
+    else if (it.t==='dash'){ ctx.strokeStyle=C.ink; ctx.lineWidth=1.3; ctx.setLineDash([5,4]); line(ctx,x,y,x+22,y); ctx.setLineDash([]); x+=30; }
+    ctx.fillStyle=C.ink; ctx.fillText(it.s,x,y); x+=ctx.measureText(it.s).width+(fs+6);
+  }
+}
+
+/* ---------------- main graph ---------------- */
+function drawMain(now){
+  const F=F_(), S=S_(), V=F.view;
+  const {ctx,P}=frame($('main'),V,{l:62,r:20,t:40,b:48});
+  const X=P.X, Y=P.Y, a=S.a, av=num(a), fa=fval(F,a), showA=S.showSeq;
+
+  axes(ctx,P,V,F.xt,F.yt,'x');
+
+  ctx.save(); ctx.beginPath(); ctx.rect(P.l,P.t,P.r-P.l,P.b-P.t); ctx.clip();
+
+  // irrationals: the graph is the line y = 0
+  ctx.strokeStyle=C.irr; ctx.lineWidth=3.5; ctx.lineCap='round';
+  line(ctx,X(F.gen[0]),Y(0),X(F.gen[1]),Y(0));
+
+  // rationals
+  const r = S.Q>50 ? 2.3 : S.Q>30 ? 2.8 : 3.3;
+  const pts=new Path2D();
+  for(const pt of S.pts){
+    const px=X(pt.x), py=Y(liftOf(S,F,pt.q,now)*pt.y);
+    pts.moveTo(px+r,py); pts.arc(px,py,r,0,2*Math.PI);
+  }
+  ctx.fillStyle=C.rat; ctx.fill(pts);
+
+  // labels on the newest denominator
+  if (F.build==='denom' && S.lastLabelQ && S.lastLabelQ<=12){
+    const q=S.lastLabelQ; ctx.font='600 14px '+FONT; ctx.textAlign='center'; ctx.textBaseline='bottom';
+    const lam=liftOf(S,F,q,now); ctx.globalAlpha=Math.max(0.15,lam); ctx.fillStyle='#9a3412';
+    for(const pt of S.pts) if (pt.q===q) ctx.fillText(fracStr(pt.p,pt.q),X(pt.x),Y(lam*pt.y)-8);
+    ctx.globalAlpha=1;
+  }
+
+  if (showA){
+    ctx.setLineDash([4,4]); ctx.strokeStyle='rgba(31,41,55,0.45)'; ctx.lineWidth=1.2;
+    line(ctx,X(av),P.t,X(av),P.b); ctx.setLineDash([]);
+  }
+  if (S.showSeq){
+    const axY=Y(0), Lt=F.letter;
+    for(let k=1;k<=S.n;k++){
+      const rk=seqR(a,k), ik=seqI(a,k), big=(k===S.n);
+      const lam = big ? ease((now-S.seqT)/550) : 1;
+      const xr=X(num(rk)), xi=X(ik.v), yr=Y(lam*fval(F,rk));
+      tri(ctx,xr,axY+4,big?8:5,C.seqR,big?1:0.4);          // inputs
+      tri(ctx,xi,axY+4,big?8:5,C.seqI,big?1:0.4);
+      if (big){
+        ctx.setLineDash([3,3]); ctx.strokeStyle=C.seqR; ctx.lineWidth=1.5; line(ctx,xr,axY,xr,yr); ctx.setLineDash([]);
+      }
+      ctx.globalAlpha = big ? Math.max(0.2,lam) : 1;          // outputs
+      dot(ctx,xi,axY,big?7:4.5,C.seqI);
+      dot(ctx,xr,yr,big?7:4.5,C.seqR);
+      ctx.globalAlpha=1;
+      if (big){
+        const k_=sub(k);
+        ctx.font='600 15px '+FONT; ctx.textBaseline='top';
+        ctx.fillStyle='#5b21b6'; ctx.textAlign='right'; haloText(ctx,'r'+k_,xr-6,axY+16);
+        ctx.fillStyle='#115e59'; ctx.textAlign='left';  haloText(ctx,'i'+k_,xi+6,axY+16);
+        ctx.textBaseline='bottom'; ctx.globalAlpha=Math.max(0.2,lam);
+        ctx.fillStyle='#5b21b6'; ctx.textAlign='right'; haloText(ctx,`${Lt}(r${k_})`,xr-9,yr-6);
+        ctx.fillStyle='#115e59'; ctx.textAlign='left';  haloText(ctx,`${Lt}(i${k_})`,xi+9,axY-6);
+        ctx.globalAlpha=1;
+      }
+    }
+  }
+  if (showA){
+    ctx.beginPath(); ctx.arc(X(av),Y(fa),8,0,2*Math.PI);
+    ctx.fillStyle='rgba(255,255,255,0.55)'; ctx.fill();
+    ctx.lineWidth=2.5; ctx.strokeStyle=C.ink; ctx.stroke();
+    ctx.fillStyle=C.ink; ctx.font='italic 600 17px Georgia,serif'; ctx.textAlign='left'; ctx.textBaseline='top';
+    ctx.fillText('a',X(av)+5,P.t+4);
+  }
+  ctx.restore();
+
+  const items=[{t:'dot',c:C.rat,s:`rationals with q ≤ ${S.Q}`},{t:'line',c:C.irr,s:'irrationals'}];
+  if (S.showSeq) items.push({t:'dot',c:C.seqR,s:'rₙ ∈ ℚ'},{t:'dot',c:C.seqI,s:'iₙ ∉ ℚ'});
+  legend(ctx,P.l,P.t-19,items,P.r-P.l);
+
+}
+
+/* ---------------- sequence-values graph ---------------- */
+function drawSeq(){
+  const F=F_(), S=S_();
+  const V={x0:-0.8,x1:NMAX+0.8,y0:F.view.y0,y1:F.view.y1};
+  const {ctx,P}=frame($('seq'),V,{l:54,r:16,t:40,b:48});
+  const nt = (P.r-P.l)<300 ? [0,10,20,30] : [0,5,10,15,20,25,30];
+  axes(ctx,P,V,nt.map(n=>[n,String(n)]),F.yt,'n');
+  const L=F.letter;
+  if (!S.showSeq){
+    ctx.fillStyle=C.muted; ctx.font=((P.r-P.l)<180?'13px ':'15px ')+FONT; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText('Turn on sequences',(P.l+P.r)/2,P.t+40);
+    legend(ctx,P.l,P.t-19,[{t:'none',s:`values ${L}(xₙ)`}]);
+    return;
+  }
+  const a=S.a, fa=fval(F,a);
+  ctx.save(); ctx.beginPath(); ctx.rect(P.l,P.t,P.r-P.l,P.b-P.t); ctx.clip();
+  ctx.setLineDash([6,4]); ctx.strokeStyle=C.ink; ctx.lineWidth=1.4; line(ctx,P.l,P.Y(fa),P.r,P.Y(fa)); ctx.setLineDash([]);
+  for(let k=1;k<=S.n;k++){
+    const big=(k===S.n);
+    dot(ctx,P.X(k),P.Y(0),big?7:5.5,C.seqI);
+    dot(ctx,P.X(k),P.Y(fval(F,seqR(a,k))),big?6:4.2,C.seqR);
+  }
+  ctx.restore();
+  legend(ctx,P.l,P.t-19,[{t:'dot',c:C.seqR,s:`${L}(rₙ)`},{t:'dot',c:C.seqI,s:`${L}(iₙ)`},{t:'dash',s:`${L}(a)`}]);
+}
+
+/* ---------------- readouts ---------------- */
+function updBuild(){
+  const F=F_(), S=S_(); if (F.build!=='denom') return;
+  let s = S.L===0 ? 'All rationals start at height 0.'
+        : S.L>=S.Q ? `All q ≤ ${S.Q} lifted.` : `Lifted: q = 1 to ${S.L}`;
+  if (S.lastLabelQ && S.lastLabelQ<=12){
+    const q=S.lastLabelQ, list=[];
+    for(let p=Math.ceil(F.gen[0]*q);p<=Math.floor(F.gen[1]*q);p++) if(gcd(p,q)===1) list.push(fracStr(p,q));
+    s += `<br>q = ${q}: ${list.join(', ')}` + (F.selfVal ? ' (each lifts to its own value)' : ` ↦ ${F.frs(1,q)}`);
+  }
+  $('buildRead').innerHTML=s;
+}
+function updA(){
+  const F=F_(), S=S_(), a=S.a;
+  $('aRead').innerHTML = `a = ${numStr(a)} ${a.rat?'∈ ℚ':'∉ ℚ &nbsp;(≈ '+minus(a.v.toFixed(4))+')'}<br>${F.letter}(a) = ${fstr(F,a)}`;
+}
+function updN(){
+  const F=F_(), S=S_(), L=F.letter; $('nRead').textContent = `n = ${S.n}`;
+  if (!S.showSeq || S.n<1){ $('seqRead').innerHTML=''; return; }
+  const k=S.n, k_=sub(k), rk=seqR(S.a,k), ik=seqI(S.a,k);
+  $('seqRead').innerHTML = `r${k_} = ${numStr(rk)} ∈ ℚ, &nbsp; ${L}(r${k_}) = ${fstr(F,rk)}<br>`
+                         + `i${k_} ≈ ${minus(ik.v.toFixed(4))} ∉ ℚ, &nbsp; ${L}(i${k_}) = 0`;
+}
+function updPlayBtns(){
+  const S=S_();
+  $('playQ').textContent = S.buildPlay ? '⏸ Pause' : '▶ Play';
+  $('seqPlay').textContent = S.seqPlay ? '⏸ Pause' : '▶ Play';
+}
+function updDim(){ $('seqCtl').classList.toggle('dim',!S_().showSeq); }
+
+function fitBanner(){   // shrink the formula so it never wraps
+  const b=$('formula'), pw=b.querySelector('.pw'); if(!pw) return;
+  pw.style.fontSize='30px';
+  const avail=b.clientWidth-48, need=pw.scrollWidth;
+  if (need>avail) pw.style.fontSize=Math.max(13,30*avail/need)+'px';
+}
+window.addEventListener('resize',fitBanner);
+function syncUI(){
+  const F=F_(), S=S_();
+  document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.k===cur));
+  $('formula').innerHTML=F.formula; fitBanner();
+  $('Q').value=S.Q; $('Qn').value=S.Q;
+  $('a').min=F.gen[0]; $('a').max=F.gen[1]; $('a').value=num(S.a);
+  $('an').value=minus(S.aText); $('an').classList.remove('bad');
+  $('presets').innerHTML = F.presets.map(s=>`<button data-v="${s}">${minus(s)}</button>`).join('');
+  $('seqOn').checked=S.showSeq;
+  updBuild(); updA(); updN(); updPlayBtns(); updDim();
+}
+
+/* ---------------- actions ---------------- */
+function inGen(F,x){ return x>=F.gen[0]-1e-12 && x<=F.gen[1]+1e-12; }
+function nextQ(now){ const S=S_(); if (S.L<S.Q){ S.L++; S.liftStart[S.L]=now; S.liftDur[S.L]=LIFT_MS; S.lastLabelQ=S.L; } updBuild(); }
+function revealAll(){
+  const S=S_(), now=performance.now(); let k=0;
+  const F=F_(), stag=F.revealStagger??45, dur=F.revealMs||LIFT_MS;
+  for(let q=S.L+1;q<=S.Q;q++){ S.liftStart[q]=now+k*stag; S.liftDur[q]=dur; k++; }
+  S.L=S.Q; S.lastLabelQ=null; S.buildPlay=false; updBuild(); updPlayBtns();
+}
+function resetBuild(){ const S=S_(); S.L=0; S.liftStart={}; S.liftDur={}; S.lastLabelQ=null; S.buildPlay=false; updBuild(); updPlayBtns(); }
+function setQ(v){
+  const F=F_(), S=S_(); v=Math.max(1,Math.min(80,Math.round(v)||1));
+  const wasAll = S.L>=S.Q;
+  S.Q=v; S.pts=genPts(F,v);
+  S.L = wasAll ? v : Math.min(S.L,v);
+  if (S.lastLabelQ>v) S.lastLabelQ=null;
+  $('Q').value=v; $('Qn').value=v; updBuild();
+}
+function setA(a,text){
+  const S=S_(); S.a=a; S.aText=text;
+  $('a').value=num(a); $('an').value=minus(text); $('an').classList.remove('bad');
+  updA(); updN();
+}
+function revealGraph(){   // sequences need the whole graph visible
+  const F=F_(), S=S_();
+  if (S.L<S.Q || S.buildPlay) revealAll();
+}
+function ensureSeq(){ const S=S_(); if(!S.showSeq){ S.showSeq=true; $('seqOn').checked=true; updDim(); } revealGraph(); }
+
+/* ---------------- wiring ---------------- */
+$('tabs').innerHTML = Object.keys(FUNCS).map(k=>`<button class="tab" data-k="${k}">${FUNCS[k].tab}</button>`).join('');
+$('tabs').addEventListener('click',e=>{ const b=e.target.closest('.tab'); if(!b) return; cur=b.dataset.k; syncUI(); });
+
+$('Q').addEventListener('input',e=>setQ(+e.target.value));
+$('Qn').addEventListener('change',e=>setQ(+e.target.value));
+$('nextQ').addEventListener('click',()=>{ S_().buildPlay=false; nextQ(performance.now()); updPlayBtns(); });
+$('playQ').addEventListener('click',()=>{
+  const S=S_(); S.buildPlay=!S.buildPlay;
+  if (S.buildPlay){ if (S.L>=S.Q) resetBuild(), S.buildPlay=true; S.nextAt=performance.now(); }
+  updPlayBtns();
+});
+$('revealQ').addEventListener('click',revealAll);
+$('resetQ').addEventListener('click',resetBuild);
+
+
+
+$('a').addEventListener('input',e=>{ const v=+e.target.value; setA(R(Math.round(v*100),100), v.toFixed(2)); });
+$('an').addEventListener('change',e=>{
+  const F=F_(), v=parseNum(e.target.value);
+  if (!v || !inGen(F,num(v))){ e.target.classList.add('bad'); return; }
+  setA(v,e.target.value.trim());
+});
+$('an').addEventListener('keydown',e=>{ if(e.key==='Enter') e.target.blur(); });
+$('presets').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; setA(parseNum(b.dataset.v),b.dataset.v); });
+
+$('seqOn').addEventListener('change',e=>{ const S=S_(); S.showSeq=e.target.checked; if(S.showSeq) revealGraph(); else S.seqPlay=false; updDim(); updN(); updPlayBtns(); });
+$('seqStep').addEventListener('click',()=>{ const S=S_(); ensureSeq(); S.seqPlay=false; if(S.n<NMAX){ S.n++; S.seqT=performance.now(); } updN(); updPlayBtns(); });
+$('seqPlay').addEventListener('click',()=>{
+  const S=S_(); ensureSeq(); S.seqPlay=!S.seqPlay;
+  if (S.seqPlay){ if (S.n>=NMAX) S.n=0; S.seqNext=performance.now(); }
+  updN(); updPlayBtns();
+});
+$('seqReset').addEventListener('click',()=>{ const S=S_(); S.n=0; S.seqPlay=false; updN(); updPlayBtns(); });
+
+
+/* ---------------- animation loop ---------------- */
+function loop(now){
+  const S=S_();
+  if (S.buildPlay && now>=S.nextAt){
+    nextQ(now);
+    if (S.L>=S.Q){ S.buildPlay=false; updPlayBtns(); }
+    else S.nextAt = now + (S.L<4 ? 1000 : S.L<10 ? 500 : 180);
+  }
+  if (S.seqPlay && now>=S.seqNext){
+    if (S.n<NMAX){ S.n++; S.seqT=now; updN(); }
+    if (S.n>=NMAX){ S.seqPlay=false; updPlayBtns(); }
+    S.seqNext = now + (S.n<8 ? 1100 : 500);
+  }
+  drawMain(now); drawSeq();
+  requestAnimationFrame(loop);
+}
+syncUI();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
