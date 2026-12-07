@@ -1,0 +1,53 @@
+/* Shared styles for the course support landing page and course pages. */
+:root { color-scheme: dark; --bg:#101827; --card:#1b2940; --ink:#f5f6f8; --muted:#bac9dc; --line:#344761; --accent:#f1c777; }
+* { box-sizing:border-box; }
+html { background:var(--bg); }
+body { margin:0; background:radial-gradient(ellipse at 75% -15%, #263d5b 0%, transparent 50%),var(--bg); color:var(--ink); font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; line-height:1.6; min-height:100vh; background-repeat:no-repeat; }
+.wrap { max-width:1080px; margin:0 auto; padding:56px 24px 90px; }
+.eyebrow { font-size:.79rem; font-weight:750; letter-spacing:.19em; text-transform:uppercase; color:var(--accent); }
+h1 { margin:10px 0 16px; font-size:clamp(2.5rem,7vw,4.4rem); line-height:1.1; letter-spacing:-.045em; }
+.intro { max-width:660px; color:var(--muted); font-size:1.15rem; margin:0; }
+
+.back { display:inline-block; margin-bottom:22px; color:var(--muted); text-decoration:none; font-weight:650; font-size:.95rem; }
+.back:hover,.back:focus-visible { color:var(--accent); outline:none; }
+
+/* Jump links on a course page */
+.jump { display:flex; flex-wrap:wrap; gap:10px; margin-top:26px; }
+.jump a { padding:8px 16px; border:1px solid var(--line); border-radius:999px; color:var(--ink); text-decoration:none; font-weight:650; font-size:.95rem; background:#16233a; transition:border-color .16s,color .16s; }
+.jump a:hover,.jump a:focus-visible { border-color:var(--accent); color:var(--accent); outline:none; }
+
+/* Major parts of a course page */
+.part { margin-top:56px; }
+.part > h2 { margin:0 0 6px; font-size:2rem; letter-spacing:-.025em; padding-bottom:10px; border-bottom:1px solid var(--line); }
+.part > .lead { margin:14px 0 24px; color:var(--muted); max-width:720px; }
+.topic { margin-top:36px; scroll-margin-top:20px; }
+.topic h3 { margin:0 0 6px; font-size:1.45rem; letter-spacing:-.02em; color:var(--accent); }
+.topic > p { margin:0 0 22px; color:var(--muted); max-width:720px; }
+#reference { scroll-margin-top:20px; }
+
+/* Cards */
+.grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; }
+.grid.three { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.card { display:flex; flex-direction:column; gap:12px; min-height:225px; padding:28px; border:1px solid var(--line); border-radius:16px; background:linear-gradient(155deg,#21324c,#172438); color:inherit; text-decoration:none; transition:transform .16s,border-color .16s,background .16s; }
+.card.wide { grid-column:1/-1; min-height:170px; }
+.grid.three .card { min-height:205px; padding:24px; }
+.card:hover,.card:focus-visible { transform:translateY(-3px); border-color:var(--accent); outline:none; }
+.icon { font-size:2rem; line-height:1.2; }
+.glyph sub { font-size:.68em; line-height:0; }
+.card p sub { font-size:.75em; line-height:0; }
+.glyph { font-family:Georgia,"Times New Roman",serif; font-style:italic; font-size:1.45rem; line-height:1.2; color:var(--accent); white-space:nowrap; }
+.card h4 { margin:0; font-size:1.32rem; line-height:1.3; }
+.card p { margin:0; color:var(--muted); flex:1; }
+.go { font-weight:700; color:var(--accent); }
+
+/* Course cards on the landing page */
+.courses { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; margin-top:40px; }
+.course-card { min-height:240px; }
+.course-card .num { font-size:.8rem; font-weight:750; letter-spacing:.16em; text-transform:uppercase; color:var(--accent); }
+.course-card ul { margin:0; padding-left:1.1em; color:var(--muted); flex:1; }
+.course-card li { margin:2px 0; }
+
+.note { border-top:1px solid var(--line); margin-top:64px; padding-top:22px; color:var(--muted); font-size:.93rem; }
+.note a { color:var(--accent); }
+@media(max-width:900px) { .grid.three,.courses { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:640px) { .wrap{padding:40px 18px 70px;} .grid,.grid.three,.courses{grid-template-columns:1fr;} .card,.grid.three .card,.course-card{min-height:160px;} .glyph{white-space:normal;} }
