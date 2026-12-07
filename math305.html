@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111b2b">
+  <meta name="description" content="Math 305 Real Analysis: interactive visualizations and reference material.">
+  <title>Math 305 · Real Analysis</title>
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <main class="wrap">
+    <a class="back" href="index.html">← All courses</a>
+    <div class="eyebrow">Math 305</div>
+    <h1>Real Analysis</h1>
+    <p class="intro">Visualizations and references for Math 305.</p>
+    <nav class="jump" aria-label="On this page">
+      <a href="#sequences">Sequences</a>
+      <a href="#limits">Limits of Functions</a>
+      <a href="#reference">Theorems &amp; Definitions</a>
+    </nav>
+
+    <section class="part" aria-labelledby="viz-title">
+      <h2 id="viz-title">Visualizations</h2>
+
+      <div class="topic" id="sequences">
+        <h3>Sequences</h3>
+        <p>Build intuition for convergence and the theorems that depend on it. These tools test finitely many terms, so they motivate proofs rather than replace them.</p>
+        <div class="grid three">
+        <a class="card" href="sequence-convergence-explorer.html">
+          <span class="glyph" aria-hidden="true">|a<sub>n</sub> − L| &lt; ε</span>
+          <h4>Sequence Convergence</h4>
+          <p>Test a proposed limit with the ε–N definition: choose ε, find N, and see which terms stay in the band.</p>
+          <span class="go">Open explorer →</span>
+        </a>
+        <a class="card" href="linear-transformation-explorer.html">
+          <span class="glyph" aria-hidden="true">c·a<sub>n</sub> + d</span>
+          <h4>Linear Transformations</h4>
+          <p>Compare a<sub>n</sub> with c·a<sub>n</sub> + d side by side and see how scaling and shifting change the ε-band.</p>
+          <span class="go">Open explorer →</span>
+        </a>
+        <a class="card" href="recursive-sequence-explorer.html">
+          <span class="glyph" aria-hidden="true">x<sub>n+1</sub> = f(x<sub>n</sub>)</span>
+          <h4>Recursive Sequences</h4>
+          <p>Generate terms one at a time and watch iterations converge, oscillate, or behave chaotically.</p>
+          <span class="go">Open explorer →</span>
+        </a>
+        <a class="card" href="monotone-convergence-explorer.html">
+          <span class="glyph" aria-hidden="true">a<sub>1</sub> ≤ a<sub>2</sub> ≤ a<sub>3</sub> ≤ ⋯</span>
+          <h4>Monotone Convergence</h4>
+          <p>Reveal mystery sequences term by term and decide whether the Monotone Convergence Theorem applies.</p>
+          <span class="go">Open explorer →</span>
+        </a>
+        <a class="card" href="subsequence-explorer.html">
+          <span class="glyph" aria-hidden="true">a<sub>n<sub>1</sub></sub>, a<sub>n<sub>2</sub></sub>, a<sub>n<sub>3</sub></sub>, …</span>
+          <h4>Subsequences</h4>
+          <p>Choose terms with increasing indices and watch them become a new sequence with its own index k.</p>
+          <span class="go">Open explorer →</span>
+        </a>
+        <a class="card" href="cauchy-sequence-explorer.html">
+          <span class="glyph" aria-hidden="true">|a<sub>m</sub> − a<sub>n</sub>| &lt; ε</span>
+          <h4>Cauchy Sequences</h4>
+          <p>See every pair (m, n) at once and look for an N beyond which all terms are within ε of each other.</p>
+          <span class="go">Open explorer →</span>
+        </a>
+      </div>
+      </div>
+
+      <div class="topic" id="limits">
+        <h3>Limits of Functions</h3>
+        <p>See how ε and δ work together in the definition of a limit, and connect function limits back to sequences. These tools check finitely many points, so they motivate proofs rather than replace them.</p>
+        <div class="grid three">
+        <a class="card" href="epsilon-delta-explorer.html">
+          <span class="glyph" aria-hidden="true">0 &lt; |x − a| &lt; δ</span>
+          <h4>Epsilon–Delta Limits</h4>
+          <p>Choose ε, then search for a δ that keeps the graph inside the ε-band, or find a counterexample when no δ works.</p>
+          <span class="go">Open explorer →</span>
+        </a>
+        <a class="card" href="sequential-criterion-explorer.html">
+          <span class="glyph" aria-hidden="true">x<sub>n</sub> → c ⇒ f(x<sub>n</sub>) → L</span>
+          <h4>Sequential Criterion</h4>
+          <p>Watch a sequence hop toward c, find the N where it enters the δ-neighborhood for good, and see where f(x<sub>n</sub>) lands.</p>
+          <span class="go">Open explorer →</span>
+        </a>
+        <a class="card" href="strange-functions-explorer.html">
+          <span class="glyph" aria-hidden="true">T(p/q) = 1/q</span>
+          <h4>Strange Functions</h4>
+          <p>Build the Dirichlet, Thomae (popcorn), and x-on-ℚ functions one denominator at a time, then approach a point along rational and irrational sequences.</p>
+          <span class="go">Open explorer →</span>
+        </a>
+      </div>
+      </div>
+    </section>
+
+    <section class="part" id="reference" aria-labelledby="ref-title">
+      <h2 id="ref-title">Theorems &amp; Definitions</h2>
+      <p class="lead">Every definition and theorem from the course, with the names we use in class. Use these names when you cite a result in a proof.</p>
+      <div class="grid">
+        <a class="card wide" href="math305-theorems.html">
+          <span class="glyph" aria-hidden="true">Theorem · Definition · Corollary</span>
+          <h4>Math 305 Reference Sheet</h4>
+          <p>Searchable list of every result, grouped by topic, with a direct link to each one.</p>
+          <span class="go">Open reference sheet →</span>
+        </a>
+      </div>
+    </section>
+
+    <footer class="note">Course materials by Dan Look, St. Lawrence University. <a href="https://github.com/Dan-Look/math-visualizations">View the project on GitHub</a>.</footer>
+  </main>
+</body>
+</html>

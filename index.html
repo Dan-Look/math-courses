@@ -4,287 +4,62 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111b2b">
-  <meta name="description" content="Interactive mathematical visualizations for teaching and exploration: proofs and modular arithmetic, sequences, limits, and real analysis, oscillators, linear systems, and differential equations, the Diseases & Dice epidemic game, and math riddles and tricks.">
-  <title>Mathematical Visualizations</title>
-  <style>
-    :root { color-scheme: dark; --bg:#101827; --card:#1b2940; --ink:#f5f6f8; --muted:#bac9dc; --line:#344761; --accent:#f1c777; }
-    * { box-sizing:border-box; }
-    body { margin:0; background:radial-gradient(ellipse at 75% -15%, #263d5b 0%, transparent 50%),var(--bg); color:var(--ink); font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; line-height:1.6; }
-    .wrap { max-width:1080px; margin:0 auto; padding:64px 24px 90px; }
-    .eyebrow { font-size:.79rem; font-weight:750; letter-spacing:.19em; text-transform:uppercase; color:var(--accent); }
-    h1 { margin:10px 0 16px; font-size:clamp(2.5rem,7vw,4.4rem); line-height:1.1; letter-spacing:-.045em; }
-    .intro { max-width:660px; color:var(--muted); font-size:1.15rem; }
-
-    /* Jump links to each topic */
-    .topics { display:flex; flex-direction:column; gap:14px; margin-top:28px; }
-    .topic-group { display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
-    .topic-group .label { flex:0 0 220px; font-size:.74rem; font-weight:750; letter-spacing:.16em; text-transform:uppercase; color:var(--accent); }
-    .topic-group .label span { display:block; font-size:.9rem; font-weight:500; letter-spacing:0; text-transform:none; color:var(--muted); }
-    .topics a { padding:8px 16px; border:1px solid var(--line); border-radius:999px; color:var(--ink); text-decoration:none; font-weight:650; font-size:.95rem; background:#16233a; transition:border-color .16s,color .16s; }
-    .topics a:hover,.topics a:focus-visible { border-color:var(--accent); color:var(--accent); outline:none; }
-    .topics a.active { background:var(--accent); border-color:var(--accent); color:#101827; }
-
-    /* Only the chosen topic is shown; the page opens with just the menu */
-    .section { display:none; }
-    .section.active { display:block; }
-
-    .section { margin-top:48px; }
-    .section .course { font-size:.74rem; font-weight:750; letter-spacing:.16em; text-transform:uppercase; color:var(--accent); }
-    .section h2 { margin:4px 0 9px; font-size:1.85rem; letter-spacing:-.025em; }
-    .section > p { margin:0 0 25px; color:var(--muted); max-width:720px; }
-
-    .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; }
-    .grid.three { grid-template-columns:repeat(3,minmax(0,1fr)); }
-    .card { display:flex; flex-direction:column; gap:12px; min-height:225px; padding:28px; border:1px solid var(--line); border-radius:16px; background:linear-gradient(155deg,#21324c,#172438); color:inherit; text-decoration:none; transition:transform .16s,border-color .16s,background .16s; }
-    .grid.three .card { min-height:205px; padding:24px; }
-    .card:hover,.card:focus-visible { transform:translateY(-3px); border-color:var(--accent); outline:none; }
-    .icon { font-size:2rem; line-height:1.2; }
-    .glyph sub { font-size:.68em; line-height:0; }
-    .card p sub { font-size:.75em; line-height:0; }
-    .glyph { font-family:Georgia,"Times New Roman",serif; font-style:italic; font-size:1.45rem; line-height:1.2; color:var(--accent); white-space:nowrap; }
-    .card h3 { margin:0; font-size:1.32rem; line-height:1.3; }
-    .card p { margin:0; color:var(--muted); flex:1; }
-    .go { font-weight:700; color:var(--accent); }
-
-    .note { border-top:1px solid var(--line); margin-top:64px; padding-top:22px; color:var(--muted); font-size:.93rem; }
-    .note a { color:var(--accent); }
-    @media(max-width:900px) { .grid.three { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-    @media(max-width:640px) { .topics{gap:22px;} .topic-group .label{flex-basis:100%;} .wrap{padding:44px 18px 70px;} .grid,.grid.three{grid-template-columns:1fr;} .card,.grid.three .card{min-height:170px;} }
-  </style>
+  <meta name="description" content="Course support for Dan Look's mathematics courses at St. Lawrence University: interactive visualizations and theorem and definition reference sheets for Math 230, Math 280, and Math 305.">
+  <title>Math Course Support</title>
+  <link rel="stylesheet" href="site.css">
+  <script>
+    // Old links such as index.html#sequences pointed to topics on the former single-page site.
+    // Send them to the matching course page so links already shared with students keep working.
+    (function () {
+      var moved = {
+        oscillators: "math230.html#oscillators", systems: "math230.html#systems", diseases: "math230.html#diseases",
+        proofs: "math280.html#proofs", riddles: "math280.html#riddles",
+        sequences: "math305.html#sequences", limits: "math305.html#limits"
+      };
+      var target = moved[location.hash.slice(1)];
+      if (target) location.replace(target);
+    })();
+  </script>
 </head>
 <body>
   <main class="wrap">
-    <div class="eyebrow">Interactive Mathematics</div>
-    <h1>Mathematical<br>Visualizations</h1>
-    <p class="intro">Interactive tools for exploring mathematical ideas, experimenting with models, and bringing mathematics to life in the classroom.</p>
-    <nav class="topics" aria-label="Topics by course">
-      <div class="topic-group">
-        <div class="label">Math 230 <span>Differential Equations</span></div>
-        <a href="#oscillators">Oscillators</a>
-        <a href="#systems">Linear Systems</a>
-        <a href="#diseases">Diseases &amp; Dice</a>
-      </div>
-      <div class="topic-group">
-        <div class="label">Math 280 <span>Introduction to Proofs</span></div>
-        <a href="#proofs">Modular Arithmetic</a>
-        <a href="#riddles">Riddles &amp; Tricks</a>
-      </div>
-      <div class="topic-group">
-        <div class="label">Math 305 <span>Real Analysis</span></div>
-        <a href="#sequences">Sequences</a>
-        <a href="#limits">Limits of Functions</a>
-      </div>
-    </nav>
+    <div class="eyebrow">St. Lawrence University · Dan Look</div>
+    <h1>Course<br>Support</h1>
+    <p class="intro">Interactive visualizations and reference sheets for my mathematics courses. Choose a course to get started.</p>
 
-    <!-- ============ MODULAR ARITHMETIC ============ -->
-    <section class="section" id="proofs" aria-labelledby="proofs-title">
-      <div class="course">Math 280 · Introduction to Proofs</div>
-      <h2 id="proofs-title">Modular Arithmetic</h2>
-      <p>Build intuition for congruence and equivalence classes before proving their properties.</p>
-      <div class="grid three">
-        <a class="card" href="congruence-class-explorer.html">
-          <span class="glyph" aria-hidden="true">a ≡ b (<span style="font-style:normal">mod</span> n)</span>
-          <h3>Congruence Classes</h3>
-          <p>Test which numbers are congruent, step through a single class, and watch the integers sort into n classes.</p>
-          <span class="go">Open explorer →</span>
-        </a>
-      </div>
-    </section>
+    <div class="courses">
+      <a class="card course-card" href="math230.html">
+        <span class="num">Math 230</span>
+        <h4>Differential Equations</h4>
+        <ul>
+          <li>Oscillators</li>
+          <li>Linear Systems</li>
+          <li>Diseases &amp; Dice</li>
+        </ul>
+        <span class="go">Open course page →</span>
+      </a>
+      <a class="card course-card" href="math280.html">
+        <span class="num">Math 280</span>
+        <h4>Introduction to Proofs</h4>
+        <ul>
+          <li>Modular Arithmetic</li>
+          <li>Riddles &amp; Tricks</li>
+        </ul>
+        <span class="go">Open course page →</span>
+      </a>
+      <a class="card course-card" href="math305.html">
+        <span class="num">Math 305</span>
+        <h4>Real Analysis</h4>
+        <ul>
+          <li>Sequences</li>
+          <li>Limits of Functions</li>
+          <li>Theorems &amp; Definitions</li>
+        </ul>
+        <span class="go">Open course page →</span>
+      </a>
+    </div>
 
-    <!-- ============ SEQUENCES ============ -->
-    <section class="section" id="sequences" aria-labelledby="sequences-title">
-      <div class="course">Math 305 · Real Analysis</div>
-      <h2 id="sequences-title">Sequences</h2>
-      <p>Build intuition for convergence and the theorems that depend on it. These tools test finitely many terms, so they motivate proofs rather than replace them.</p>
-      <div class="grid three">
-        <a class="card" href="sequence-convergence-explorer.html">
-          <span class="glyph" aria-hidden="true">|a<sub>n</sub> − L| &lt; ε</span>
-          <h3>Sequence Convergence</h3>
-          <p>Test a proposed limit with the ε–N definition: choose ε, find N, and see which terms stay in the band.</p>
-          <span class="go">Open explorer →</span>
-        </a>
-        <a class="card" href="linear-transformation-explorer.html">
-          <span class="glyph" aria-hidden="true">c·a<sub>n</sub> + d</span>
-          <h3>Linear Transformations</h3>
-          <p>Compare a<sub>n</sub> with c·a<sub>n</sub> + d side by side and see how scaling and shifting change the ε-band.</p>
-          <span class="go">Open explorer →</span>
-        </a>
-        <a class="card" href="recursive-sequence-explorer.html">
-          <span class="glyph" aria-hidden="true">x<sub>n+1</sub> = f(x<sub>n</sub>)</span>
-          <h3>Recursive Sequences</h3>
-          <p>Generate terms one at a time and watch iterations converge, oscillate, or behave chaotically.</p>
-          <span class="go">Open explorer →</span>
-        </a>
-        <a class="card" href="monotone-convergence-explorer.html">
-          <span class="glyph" aria-hidden="true">a<sub>1</sub> ≤ a<sub>2</sub> ≤ a<sub>3</sub> ≤ ⋯</span>
-          <h3>Monotone Convergence</h3>
-          <p>Reveal mystery sequences term by term and decide whether the Monotone Convergence Theorem applies.</p>
-          <span class="go">Open explorer →</span>
-        </a>
-        <a class="card" href="subsequence-explorer.html">
-          <span class="glyph" aria-hidden="true">a<sub>n<sub>1</sub></sub>, a<sub>n<sub>2</sub></sub>, a<sub>n<sub>3</sub></sub>, …</span>
-          <h3>Subsequences</h3>
-          <p>Choose terms with increasing indices and watch them become a new sequence with its own index k.</p>
-          <span class="go">Open explorer →</span>
-        </a>
-        <a class="card" href="cauchy-sequence-explorer.html">
-          <span class="glyph" aria-hidden="true">|a<sub>m</sub> − a<sub>n</sub>| &lt; ε</span>
-          <h3>Cauchy Sequences</h3>
-          <p>See every pair (m, n) at once and look for an N beyond which all terms are within ε of each other.</p>
-          <span class="go">Open explorer →</span>
-        </a>
-      </div>
-    </section>
-
-    <!-- ============ LIMITS OF FUNCTIONS ============ -->
-    <section class="section" id="limits" aria-labelledby="limits-title">
-      <div class="course">Math 305 · Real Analysis</div>
-      <h2 id="limits-title">Limits of Functions</h2>
-      <p>See how ε and δ work together in the definition of a limit, and connect function limits back to sequences. These tools check finitely many points, so they motivate proofs rather than replace them.</p>
-      <div class="grid three">
-        <a class="card" href="epsilon-delta-explorer.html">
-          <span class="glyph" aria-hidden="true">0 &lt; |x − a| &lt; δ</span>
-          <h3>Epsilon–Delta Limits</h3>
-          <p>Choose ε, then search for a δ that keeps the graph inside the ε-band, or find a counterexample when no δ works.</p>
-          <span class="go">Open explorer →</span>
-        </a>
-        <a class="card" href="sequential-criterion-explorer.html">
-          <span class="glyph" aria-hidden="true">x<sub>n</sub> → c ⇒ f(x<sub>n</sub>) → L</span>
-          <h3>Sequential Criterion</h3>
-          <p>Watch a sequence hop toward c, find the N where it enters the δ-neighborhood for good, and see where f(x<sub>n</sub>) lands.</p>
-          <span class="go">Open explorer →</span>
-        </a>
-        <a class="card" href="strange-functions-explorer.html">
-          <span class="glyph" aria-hidden="true">T(p/q) = 1/q</span>
-          <h3>Strange Functions</h3>
-          <p>Build the Dirichlet, Thomae (popcorn), and x-on-ℚ functions one denominator at a time, then approach a point along rational and irrational sequences.</p>
-          <span class="go">Open explorer →</span>
-        </a>
-      </div>
-    </section>
-
-    <!-- ============ OSCILLATORS ============ -->
-    <section class="section" id="oscillators" aria-labelledby="oscillators-title">
-      <div class="course">Math 230 · Differential Equations</div>
-      <h2 id="oscillators-title">Oscillators</h2>
-      <p>Connect second-order differential equations to motion and sound: damping, forcing, beats, and resonance.</p>
-      <div class="grid three">
-        <a class="card" href="harmonic-oscillator-explorer.html">
-          <span class="glyph" aria-hidden="true">my″ + by′ + ky = f(t)</span>
-          <h3>Harmonic Oscillators</h3>
-          <p>Adjust mass, damping, and stiffness, add a driving force, and watch the motion alongside its graph.</p>
-          <span class="go">Open explorer →</span>
-        </a>
-        <a class="card" href="resonance-explorer.html">
-          <span class="glyph" aria-hidden="true">ω → ω<sub>0</sub></span>
-          <h3>Resonance</h3>
-          <p>Move the driving frequency toward the natural frequency and watch bounded beats turn into growing oscillations.</p>
-          <span class="go">Open explorer →</span>
-        </a>
-        <a class="card" href="beating-sound-explorer.html">
-          <span class="glyph" aria-hidden="true">|f<sub>1</sub> − f<sub>2</sub>|</span>
-          <h3>Beating Sound</h3>
-          <p>Play two nearby tones, hear them interfere, and compare the beat frequency with the waveform.</p>
-          <span class="go">Open explorer →</span>
-        </a>
-      </div>
-    </section>
-
-    <!-- ============ LINEAR SYSTEMS ============ -->
-    <section class="section" id="systems" aria-labelledby="systems-title">
-      <div class="course">Math 230 · Differential Equations</div>
-      <h2 id="systems-title">Linear Systems</h2>
-      <p>Read the behavior of two-dimensional linear systems from their phase portraits, and connect trajectories to the graphs of the component functions.</p>
-      <div class="grid three">
-        <a class="card" href="phase-portrait-explorer.html">
-          <span class="glyph" aria-hidden="true"><b style="font-style:normal">x</b>′ = A<b style="font-style:normal">x</b></span>
-          <h3>Phase Portraits</h3>
-          <p>Follow a point along a trajectory and watch its shadows on the axes trace out x(t) and y(t).</p>
-          <span class="go">Open explorer →</span>
-        </a>
-        <a class="card" href="trace-determinant-explorer.html">
-          <span class="glyph" aria-hidden="true">D = T²/4</span>
-          <h3>Trace–Determinant Plane</h3>
-          <p>Drag a point through the trace–determinant plane and watch the phase portrait change through its bifurcations.</p>
-          <span class="go">Open explorer →</span>
-        </a>
-      </div>
-    </section>
-
-    <!-- ============ DISEASES & DICE ============ -->
-    <section class="section" id="diseases" aria-labelledby="diseases-title">
-      <div class="course">Math 230 · Differential Equations · Outreach</div>
-      <h2 id="diseases-title">Diseases &amp; Dice</h2>
-      <p>What can a handful of dice tell us about the spread of disease? Play a stochastic epidemic game, compare many outcomes, and explore mathematical predictions.</p>
-      <div class="grid">
-        <a class="card" href="diseases-and-dice.html" style="grid-column:1/-1;min-height:165px;border-color:#b89452">
-          <span class="icon" aria-hidden="true">🎲</span>
-          <h3>Diseases &amp; Dice — Combined Simulator</h3>
-          <p>Switch between discrete and continuous models on a single page while keeping each simulation intact.</p>
-          <span class="go">Open combined simulator →</span>
-        </a>
-        <a class="card" href="discrete.html">
-          <span class="icon" aria-hidden="true">🎲</span>
-          <h3>Discrete-Time Simulator</h3>
-          <p>Follow epidemics round by round. Compare an individual game, 50 simulated games, and a discrete-time mathematical model.</p>
-          <span class="go">Open simulator →</span>
-        </a>
-        <a class="card" href="continuous.html">
-          <span class="icon" aria-hidden="true">📈</span>
-          <h3>Continuous SIR Simulator</h3>
-          <p>Explore the continuous susceptible–infected–recovered model and compare its predictions with the dice-based epidemic game.</p>
-          <span class="go">Open simulator →</span>
-        </a>
-      </div>
-    </section>
-
-    <!-- ============ RIDDLES & TRICKS ============ -->
-    <section class="section" id="riddles" aria-labelledby="riddles-title">
-      <div class="course">Math 280 · Puzzles · Probability · Number Theory</div>
-      <h2 id="riddles-title">Riddles &amp; Tricks</h2>
-      <p>Classic puzzles and number tricks to play with first and explain afterward.</p>
-      <div class="grid three">
-        <a class="card" href="locker-problem.html">
-          <span class="glyph" aria-hidden="true">1, 4, 9, 16, …</span>
-          <h3>The Locker Problem</h3>
-          <p>Student k toggles every k-th locker. Watch which lockers end up open and discover why by counting divisors.</p>
-          <span class="go">Open explorer →</span>
-        </a>
-        <a class="card" href="monty-hall.html">
-          <span class="glyph" aria-hidden="true">P(win | switch) = 2/3</span>
-          <h3>The Monty Hall Problem</h3>
-          <p>Play the game or simulate thousands of rounds, with any number of doors, and compare staying with switching.</p>
-          <span class="go">Open explorer →</span>
-        </a>
-        <a class="card" href="divisibility-tricks.html">
-          <span class="glyph" aria-hidden="true">10 ≡ −1 (<span style="font-style:normal">mod</span> 11)</span>
-          <h3>Divisibility Tricks</h3>
-          <p>See why digit sums test divisibility by 3 and 9, and why alternating sums test divisibility by 11.</p>
-          <span class="go">Open explorer →</span>
-        </a>
-        <a class="card" href="combinations-explorer.html">
-          <span class="glyph" aria-hidden="true">n! / (k! (n − k)!)</span>
-          <h3>Combinations</h3>
-          <p>Fill k slots from n choices and list every outcome, with or without order and repetition, and connect it to Pascal's triangle.</p>
-          <span class="go">Open explorer →</span>
-        </a>
-      </div>
-    </section>
-
-    <script>
-      // Show the topic named in the address (#sequences, #oscillators, ...); with none, show only the menu.
-      // Links like .../index.html#sequences open straight to that topic, and the Back button works.
-      function showTopic(){
-        var id = location.hash.slice(1);
-        document.querySelectorAll('.section').forEach(function(sec){ sec.classList.toggle('active', sec.id === id); });
-        document.querySelectorAll('.topics a').forEach(function(a){ a.classList.toggle('active', a.getAttribute('href') === '#' + id); });
-        window.scrollTo(0, 0);   // keep the menu in view
-      }
-      window.addEventListener('hashchange', showTopic);
-      showTopic();
-    </script>
-
-    <footer class="note">More mathematical visualizations will be added here over time. <a href="https://github.com/Dan-Look/math-visualizations">View the project on GitHub</a>.</footer>
+    <footer class="note">Course materials by Dan Look, St. Lawrence University. More courses and tools will be added over time. <a href="https://github.com/Dan-Look/math-visualizations">View the project on GitHub</a>.</footer>
   </main>
 </body>
 </html>
