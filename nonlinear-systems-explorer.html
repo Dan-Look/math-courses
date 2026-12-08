@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nonlinear Systems Explorer: equilibria, linearization, nullclines, phase portraits</title>
+<style>
+  :root{
+    --ink:#1f2937; --muted:#6b7280; --line:#e5e7eb; --bg:#f8fafc; --accent:#6d28d9;
+    --sink:#2563eb; --source:#dc2626; --saddle:#7c3aed; --undet:#6b7280;
+    --ncx:#059669; --ncy:#ea580c;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+  .app{display:flex;gap:14px;padding:12px;align-items:flex-start}
+  .controls{width:310px;flex:0 0 310px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 16px;font-size:15px;
+            max-height:calc(100vh - 24px);overflow-y:auto;position:sticky;top:12px}
+  h1{font-size:18px;margin:0 0 8px}
+  h2{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:14px 0 6px}
+  .eqrow{display:grid;grid-template-columns:34px 1fr;align-items:center;gap:6px;margin:4px 0}
+  .eqrow label{font-family:"Cambria Math","STIX Two Math","Times New Roman",serif;font-style:italic;font-size:20px}
+  .eqrow input{width:100%;font:15px ui-monospace,Menlo,Consolas,monospace;padding:6px 7px;border:1px solid #d1d5db;border-radius:6px}
+  .win{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:6px 6px;align-items:center;font-size:15px}
+  .win span{font-family:"Cambria Math","Times New Roman",serif;font-size:17px}
+  .win input{width:100%;padding:4px 6px;font-size:14px;border:1px solid #d1d5db;border-radius:6px}
+  select{width:100%;padding:6px;font-size:14px;border-radius:6px;border:1px solid #d1d5db;background:#fff}
+  .btns{display:flex;gap:6px;margin-top:8px}
+  .btns button{flex:1;padding:8px 0;font-size:14px;border:1px solid #d1d5db;border-radius:8px;background:#fff;cursor:pointer}
+  .btns button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btns button:hover{filter:brightness(.96)}
+  .checks label{display:flex;align-items:center;gap:8px;margin:5px 0;cursor:pointer}
+  .checks label.sub{margin-left:24px}
+  .checks label.off{color:#b6bcc6;cursor:default}
+  .checks input{width:16px;height:16px;accent-color:var(--accent)}
+  .hint{font-size:13px;color:var(--muted);margin:4px 0 0;line-height:1.35}
+  .err{font-size:14px;color:#b91c1c;margin-top:6px;min-height:0}
+  .stage{flex:1;display:flex;gap:14px;min-width:0;align-items:flex-start}
+  .mainwrap{flex:1;min-width:0}
+  canvas{background:#fff;border:1px solid var(--line);border-radius:12px;display:block}
+  .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin:8px 4px 0;align-items:center}
+  .dot{display:inline-block;width:13px;height:13px;border-radius:50%;vertical-align:-2px;margin-right:5px}
+  .hollow{background:#fff;border:3px solid}
+  .ln{display:inline-block;width:22px;border-top:3px solid;vertical-align:4px;margin-right:5px}
+  .note{font-size:13px;color:var(--muted);margin:6px 4px 0}
+  .note.warn{color:#b45309}
+  .local{width:410px;flex:0 0 410px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .pair{display:flex;gap:10px}
+  .pair figure{margin:0;flex:1}
+  .pair canvas{border-radius:8px}
+  figcaption{font-size:14px;color:var(--muted);text-align:center;margin-top:4px}
+  .zoom{display:grid;grid-template-columns:auto 1fr 70px;gap:8px;align-items:center;margin-top:10px;font-size:14px}
+  .zoom input[type=range]{width:100%;accent-color:var(--accent)}
+  .zoom input[type=number]{width:70px;padding:3px 5px;font-size:14px;border:1px solid #d1d5db;border-radius:6px}
+  .cls-name{font-size:22px;font-weight:700;margin:12px 0 4px}
+  .badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:14px;font-weight:600;margin:6px 0 2px}
+  .b-ok{background:#dcfce7;color:#166534}
+  .b-partial{background:#fef3c7;color:#92400e}
+  .b-no{background:#fee2e2;color:#991b1b}
+  .cls p{margin:6px 0;font-size:15px;line-height:1.4}
+  .cls .small{font-size:13px;color:var(--muted)}
+  .placeholder{color:var(--muted);font-size:15px;margin-top:12px}
+  @media (max-width:1250px){ .stage{flex-direction:column} .local{width:100%;flex:none} }
+  @media (max-width:900px){ .app{flex-direction:column} .controls{width:100%;flex:none;position:static;max-height:none} }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="controls">
+    <h1>Nonlinear Systems Explorer</h1>
+
+    <h2>System</h2>
+    <select id="preset"></select>
+    <div class="eqrow"><label for="fIn">x′ =</label><input id="fIn" type="text" spellcheck="false"></div>
+    <div class="eqrow"><label for="gIn">y′ =</label><input id="gIn" type="text" spellcheck="false"></div>
+    <p class="hint">Use x, y, numbers, + − * / ^, and sin, cos, tan, exp, ln, sqrt, abs, atan, pi. Products like 2xy or x(1 − y) are fine.</p>
+
+    <h2>Window</h2>
+    <div class="win">
+      <span>x</span><input id="xmin" type="number" step="any"><span>to</span><input id="xmax" type="number" step="any">
+      <span>y</span><input id="ymin" type="number" step="any"><span>to</span><input id="ymax" type="number" step="any">
+    </div>
+    <div class="btns"><button id="plotBtn" class="primary">Plot system</button></div>
+    <div class="err" id="err"></div>
+
+    <h2>Show</h2>
+    <div class="checks">
+      <label><input type="checkbox" id="cbEq" checked> Equilibrium points</label>
+      <label><input type="checkbox" id="cbNC"> Nullclines</label>
+      <label class="sub" id="lbReg"><input type="checkbox" id="cbReg"> Arrows in regions</label>
+      <label class="sub" id="lbNCA"><input type="checkbox" id="cbNCA"> Arrows on nullclines</label>
+      <label><input type="checkbox" id="cbDF"> Direction field</label>
+      <label><input type="checkbox" id="cbSep"> Saddle separatrices</label>
+    </div>
+
+    <h2>Phase portrait</h2>
+    <div class="checks">
+      <label><input type="checkbox" id="cbClick" checked> Click the plane to draw trajectories</label>
+    </div>
+    <div class="btns">
+      <button id="sketchBtn">Sketch portrait</button>
+      <button id="clearBtn">Clear</button>
+    </div>
+    <p class="hint">Clicking an equilibrium point shows its local picture.</p>
+  </div>
+
+  <div class="stage">
+    <div class="mainwrap" id="mainwrap">
+      <canvas id="main"></canvas>
+      <div class="legend" id="legend"></div>
+      <div class="note" id="note"></div>
+    </div>
+
+    <div class="local">
+      <h2 style="margin-top:0">Local picture</h2>
+      <div class="pair">
+        <figure><canvas id="lin"></canvas><figcaption>Linearization</figcaption></figure>
+        <figure><canvas id="nl"></canvas><figcaption>Nonlinear system, zoomed</figcaption></figure>
+      </div>
+      <div class="zoom">
+        <label for="zoomR">Zoom radius</label>
+        <input type="range" id="zoomR" min="0" max="100" step="1" value="75">
+        <input type="number" id="zoomN" step="any" min="0">
+      </div>
+      <div class="checks" style="font-size:14px">
+        <label><input type="checkbox" id="cbEig" checked> Eigenvector directions (dashed)</label>
+      </div>
+      <div class="cls" id="cls"><div class="placeholder">Click an equilibrium point in the phase plane.</div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// =====================================================================
+// ===MATH START===  (parser, symbolic derivatives, equilibria, classification)
+// =====================================================================
+
+// ---------- Expression parser ----------
+// Builds a small expression tree from text such as "x(3 - x - 2y)".
+const FUNCS = {sin:1,cos:1,tan:1,exp:1,ln:1,log:1,sqrt:1,abs:1,atan:1,arctan:1,sinh:1,cosh:1,tanh:1};
+
+function tokenize(s){
+  s = s.replace(/\*\*/g, '^').replace(/[−–]/g, '-').replace(/·/g, '*');
+  const toks = []; let i = 0;
+  while (i < s.length){
+    const ch = s[i];
+    if (/\s/.test(ch)){ i++; continue; }
+    if (/[0-9.]/.test(ch)){
+      const m = s.slice(i).match(/^(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?/);
+      if (!m) throw new Error('Could not read a number.');
+      toks.push({t:'num', v:parseFloat(m[0])}); i += m[0].length; continue;
+    }
+    if (/[a-zA-Z]/.test(ch)){
+      const m = s.slice(i).match(/^[a-zA-Z]+/)[0]; i += m.length;
+      if (FUNCS[m] || m === 'pi' || m === 'e' || m === 'x' || m === 'y') toks.push({t:'id', v:m});
+      else if (/^[xy]+$/.test(m)) for (const c of m) toks.push({t:'id', v:c});   // "xy" means x*y
+      else throw new Error(`Unknown name "${m}".`);
+      continue;
+    }
+    if ('+-*/^()'.includes(ch)){ toks.push({t:ch}); i++; continue; }
+    throw new Error(`Unexpected character "${ch}".`);
+  }
+  return toks;
+}
+
+function parse(s){
+  const toks = tokenize(s); let p = 0;
+  if (!toks.length) throw new Error('Enter an expression.');
+  const peek = () => toks[p], next = () => toks[p++];
+  const show = k => k.t === 'num' ? k.v : k.t === 'id' ? k.v : k.t;
+  function expect(t){ const k = next(); if (!k || k.t !== t) throw new Error(`Expected "${t}".`); }
+  function expr(){
+    let n = term();
+    while (peek() && (peek().t === '+' || peek().t === '-')){
+      const op = next().t; n = {k: op === '+' ? 'add' : 'sub', a:n, b:term()};
+    }
+    return n;
+  }
+  function term(){
+    let n = unary();
+    for (;;){
+      const k = peek(); if (!k) break;
+      if (k.t === '*' || k.t === '/'){ next(); n = {k: k.t === '*' ? 'mul' : 'div', a:n, b:unary()}; }
+      else if (k.t === 'num' || k.t === 'id' || k.t === '('){ n = {k:'mul', a:n, b:power()}; }   // implicit product
+      else break;
+    }
+    return n;
+  }
+  function unary(){
+    const k = peek();
+    if (k && k.t === '-'){ next(); return {k:'neg', a:unary()}; }
+    if (k && k.t === '+'){ next(); return unary(); }
+    return power();
+  }
+  function power(){
+    const b = primary();
+    if (peek() && peek().t === '^'){ next(); return {k:'pow', a:b, b:unary()}; }
+    return b;
+  }
+  function primary(){
+    const k = next();
+    if (!k) throw new Error('The expression ends too early.');
+    if (k.t === 'num') return {k:'num', v:k.v};
+    if (k.t === 'id'){
+      if (k.v === 'pi') return {k:'num', v:Math.PI};
+      if (k.v === 'e')  return {k:'num', v:Math.E};
+      if (k.v === 'x' || k.v === 'y') return {k:'var', v:k.v};
+      if (!peek() || peek().t !== '(') throw new Error(`Use parentheses: ${k.v}( … ).`);
+      next(); const a = expr(); expect(')'); return {k:'fn', f:k.v, a};
+    }
+    if (k.t === '('){ const a = expr(); expect(')'); return a; }
+    throw new Error(`Unexpected "${show(k)}".`);
+  }
+  const n = expr();
+  if (p < toks.length) throw new Error(`Unexpected "${show(toks[p])}".`);
+  return n;
+}
+
+// ---------- Symbolic differentiation (exact Jacobian) ----------
+const Nm = v => ({k:'num', v});
+const isN = (n, v) => n.k === 'num' && (v === undefined || n.v === v);
+const add = (a,b) => isN(a,0) ? b : isN(b,0) ? a : (isN(a)&&isN(b)) ? Nm(a.v+b.v) : {k:'add',a,b};
+const neg = a => isN(a) ? Nm(-a.v) : a.k === 'neg' ? a.a : {k:'neg',a};
+const sub = (a,b) => isN(b,0) ? a : isN(a,0) ? neg(b) : (isN(a)&&isN(b)) ? Nm(a.v-b.v) : {k:'sub',a,b};
+const mul = (a,b) => (isN(a,0)||isN(b,0)) ? Nm(0) : isN(a,1) ? b : isN(b,1) ? a : (isN(a)&&isN(b)) ? Nm(a.v*b.v) : {k:'mul',a,b};
+const dvd = (a,b) => isN(a,0) ? Nm(0) : isN(b,1) ? a : {k:'div',a,b};
+const pw  = (a,b) => isN(b,0) ? Nm(1) : isN(b,1) ? a : {k:'pow',a,b};
+const fn  = (f,a) => ({k:'fn',f,a});
+
+function D(n, v){
+  switch (n.k){
+    case 'num': return Nm(0);
+    case 'var': return Nm(n.v === v ? 1 : 0);
+    case 'neg': return neg(D(n.a, v));
+    case 'add': return add(D(n.a, v), D(n.b, v));
+    case 'sub': return sub(D(n.a, v), D(n.b, v));
+    case 'mul': return add(mul(D(n.a, v), n.b), mul(n.a, D(n.b, v)));
+    case 'div': return dvd(sub(mul(D(n.a, v), n.b), mul(n.a, D(n.b, v))), pw(n.b, Nm(2)));
+    case 'pow': {
+      const da = D(n.a, v), db = D(n.b, v);
+      if (isN(db, 0)){
+        if (isN(n.b)) return mul(mul(Nm(n.b.v), pw(n.a, Nm(n.b.v - 1))), da);
+        return mul(mul(n.b, pw(n.a, sub(n.b, Nm(1)))), da);
+      }
+      return mul(n, add(mul(db, fn('ln', n.a)), dvd(mul(n.b, da), n.a)));
+    }
+    case 'fn': {
+      const u = n.a, du = D(u, v);
+      if (isN(du, 0)) return Nm(0);
+      let g;
+      switch (n.f){
+        case 'sin': g = fn('cos', u); break;
+        case 'cos': g = neg(fn('sin', u)); break;
+        case 'tan': g = dvd(Nm(1), pw(fn('cos', u), Nm(2))); break;
+        case 'exp': g = fn('exp', u); break;
+        case 'ln': case 'log': g = dvd(Nm(1), u); break;
+        case 'sqrt': g = dvd(Nm(1), mul(Nm(2), fn('sqrt', u))); break;
+        case 'abs': g = fn('sign', u); break;
+        case 'atan': case 'arctan': g = dvd(Nm(1), add(Nm(1), pw(u, Nm(2)))); break;
+        case 'sinh': g = fn('cosh', u); break;
+        case 'cosh': g = fn('sinh', u); break;
+        case 'tanh': g = dvd(Nm(1), pw(fn('cosh', u), Nm(2))); break;
+      }
+      return mul(g, du);
+    }
+  }
+}
+
+// ---------- Compile a tree to a fast JavaScript function ----------
+const JSF = {sin:'Math.sin',cos:'Math.cos',tan:'Math.tan',exp:'Math.exp',ln:'Math.log',log:'Math.log',sqrt:'Math.sqrt',
+             abs:'Math.abs',sign:'Math.sign',atan:'Math.atan',arctan:'Math.atan',sinh:'Math.sinh',cosh:'Math.cosh',tanh:'Math.tanh'};
+function js(n){
+  switch (n.k){
+    case 'num': return '(' + n.v + ')';
+    case 'var': return n.v;
+    case 'neg': return '(-' + js(n.a) + ')';
+    case 'add': return '(' + js(n.a) + '+' + js(n.b) + ')';
+    case 'sub': return '(' + js(n.a) + '-' + js(n.b) + ')';
+    case 'mul': return '(' + js(n.a) + '*' + js(n.b) + ')';
+    case 'div': return '(' + js(n.a) + '/' + js(n.b) + ')';
+    case 'pow': return 'Math.pow(' + js(n.a) + ',' + js(n.b) + ')';
+    case 'fn':  return JSF[n.f] + '(' + js(n.a) + ')';
+  }
+}
+const compile = n => new Function('x', 'y', 'return ' + js(n) + ';');
+
+function buildSystem(fText, gText){
+  let F, G;
+  try { F = parse(fText); } catch (e){ throw new Error('x′: ' + e.message); }
+  try { G = parse(gText); } catch (e){ throw new Error('y′: ' + e.message); }
+  return {
+    f: compile(F), g: compile(G),
+    fx: compile(D(F,'x')), fy: compile(D(F,'y')),
+    gx: compile(D(G,'x')), gy: compile(D(G,'y'))
+  };
+}
+const jacobian = (sys, x, y) => [sys.fx(x,y), sys.fy(x,y), sys.gx(x,y), sys.gy(x,y)];
+
+// ---------- Equilibria: Newton's method from a grid of starting points ----------
+function findEquilibria(sys, W){
+  const w = W.xmax - W.xmin, h = W.ymax - W.ymin, n = 24;
+  const ex = 0.25*w, ey = 0.25*h, out = [];
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++){
+    let x = W.xmin + (i + 0.5173)*w/n, y = W.ymin + (j + 0.5291)*h/n;
+    for (let it = 0; it < 150; it++){
+      const F = sys.f(x,y), G = sys.g(x,y);
+      if (!isFinite(F) || !isFinite(G) || (F === 0 && G === 0)) break;
+      const a = sys.fx(x,y), b = sys.fy(x,y), c = sys.gx(x,y), d = sys.gy(x,y);
+      const det = a*d - b*c, nn = a*a + b*b + c*c + d*d;
+      if (!isFinite(det) || nn === 0) break;
+      let dx, dy;
+      if (Math.abs(det) > 1e-12*nn){ dx = (d*F - b*G)/det; dy = (a*G - c*F)/det; }
+      else { dx = (a*F + c*G)/nn; dy = (b*F + d*G)/nn; }      // singular Jacobian: least-squares step
+      x -= dx; y -= dy;
+      if (!(x > W.xmin-ex && x < W.xmax+ex && y > W.ymin-ey && y < W.ymax+ey)) break;
+      if (Math.abs(dx) + Math.abs(dy) < 1e-15*(1 + Math.abs(x) + Math.abs(y))) break;
+    }
+    const res = Math.abs(sys.f(x,y)) + Math.abs(sys.g(x,y));
+    if (!isFinite(res) || res > 1e-9) continue;
+    if (x < W.xmin - 1e-9*w || x > W.xmax + 1e-9*w || y < W.ymin - 1e-9*h || y > W.ymax + 1e-9*h) continue;
+    let dup = false;
+    for (const e of out){
+      if (Math.abs(e.x - x) < 1e-6*w && Math.abs(e.y - y) < 1e-6*h){
+        dup = true; if (res < e.res){ e.x = x; e.y = y; e.res = res; } break;
+      }
+    }
+    if (!dup) out.push({x, y, res});
+  }
+  return out;
+}
+
+// ---------- Classification from the trace and determinant of the Jacobian ----------
+const TXT_OK = 'Both eigenvalues have nonzero real part (the point is hyperbolic), so near this point the nonlinear system has the same type as its linearization.';
+function classify(J){
+  const [a,b,c,d] = J, tr = a + d, det = a*d - b*c, disc = tr*tr - 4*det;
+  const n = Math.max(Math.abs(a), Math.abs(b), Math.abs(c), Math.abs(d));
+  const base = {J, tr, det, disc, lambdas:null};
+  if (!isFinite(n)) return {...base, key:'undef', kind:'undet', rel:'no', name:'Jacobian undefined', eig:'not defined',
+    text:'The partial derivatives are not defined at this point, so there is no linearization.'};
+  const t = 1e-7;
+  const trs = n < 1e-12 ? 0 : tr/n, dets = n < 1e-12 ? 0 : det/(n*n), discs = n < 1e-12 ? 0 : disc/(n*n);
+  const sgnWord = v => v < 0 ? 'negative' : 'positive';
+
+  if (dets < -t){
+    const r = Math.sqrt(disc);
+    return {...base, key:'saddle', kind:'saddle', rel:'ok', name:'Saddle', eig:'real, opposite signs',
+      lambdas:[(tr - r)/2, (tr + r)/2], text:TXT_OK};
+  }
+  if (Math.abs(dets) <= t){
+    if (Math.abs(trs) <= t) return {...base, key:'zero2', kind:'undet', rel:'no', name:'Degenerate: both eigenvalues 0',
+      eig:'both zero', lambdas:[0], text:'Both eigenvalues are 0, so the linearization cannot decide. The behavior depends on higher-order terms.'};
+    return {...base, key:'zero1', kind:'undet', rel:'no', name:'Degenerate: a zero eigenvalue',
+      eig:'one zero, one ' + sgnWord(tr), lambdas:[0, tr],
+      text:'One eigenvalue is 0, so the linearization cannot decide. The behavior depends on higher-order terms.'};
+  }
+  // det > 0
+  const st = tr < 0 ? 'sink' : 'source';
+  if (Math.abs(trs) <= t) return {...base, key:'center', kind:'undet', rel:'no', name:'Center (for the linearization)',
+    eig:'purely imaginary',
+    text:'The eigenvalues are purely imaginary. The nonlinear terms decide: the point may be a center, a spiral sink, or a spiral source.'};
+  if (Math.abs(discs) <= t) return {...base, key:'repeated', kind:st, rel:'partial',
+    name:(st === 'sink' ? 'Sink' : 'Source') + ' (repeated eigenvalue)', eig:'repeated, ' + sgnWord(tr), lambdas:[tr/2],
+    text:`The stability is reliable: this is a ${st} for the nonlinear system too. The type is not: nonlinear terms can turn the node into a spiral ${st}.`};
+  if (discs > t){
+    const r = Math.sqrt(disc);
+    return {...base, key:'node', kind:st, rel:'ok', name:'Nodal ' + st, eig:'real, distinct, both ' + sgnWord(tr),
+      lambdas:[(tr - r)/2, (tr + r)/2], text:TXT_OK};
+  }
+  return {...base, key:'spiral', kind:st, rel:'ok', name:'Spiral ' + st, eig:'complex, ' + sgnWord(tr) + ' real part', text:TXT_OK};
+}
+
+// Unit eigenvector of J for the real eigenvalue lam.
+function eigvec(J, lam){
+  const [a,b,c,d] = J;
+  const v1 = [b, lam - a], v2 = [lam - d, c];
+  const n1 = Math.hypot(v1[0], v1[1]), n2 = Math.hypot(v2[0], v2[1]);
+  let v = n1 >= n2 ? v1 : v2;
+  if (Math.max(n1, n2) < 1e-12) v = Math.abs(lam - a) < Math.abs(lam - d) ? [1,0] : [0,1];
+  const m = Math.hypot(v[0], v[1]);
+  return [v[0]/m, v[1]/m];
+}
+
+// ---------- Nullclines: marching squares on a grid ----------
+// Returns {segs, dots}: segments where fun changes sign, plus points where fun touches 0
+// without changing sign (for example x′ = x², whose nullcline x = 0 is a double root).
+function contour(fun, dfx, dfy, W, nx, ny){
+  const dx = (W.xmax - W.xmin)/(nx - 1), dy = (W.ymax - W.ymin)/(ny - 1);
+  const x0 = W.xmin - 0.5*dx, y0 = W.ymin - 0.5*dy;          // offset so axes rarely land on grid lines
+  const NX = nx + 1, NY = ny + 1, vals = new Float64Array(NX*NY);
+  for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) vals[j*NX + i] = fun(x0 + i*dx, y0 + j*dy);
+  let typ = 0, cnt = 0;
+  for (const q of vals) if (isFinite(q)){ typ += Math.abs(q); cnt++; }
+  typ = cnt ? typ/cnt : 1;
+  const segs = [], dots = [];
+  for (let j = 0; j < NY - 1; j++) for (let i = 0; i < NX - 1; i++){
+    const c = [[i,j],[i+1,j],[i+1,j+1],[i,j+1]];                // bl, br, tr, tl
+    const v = c.map(([a,b]) => vals[b*NX + a]);
+    if (!v.every(isFinite)) continue;
+    const s = v.map(q => q >= 0);
+    if (s[0] === s[1] && s[1] === s[2] && s[2] === s[3]){
+      // no sign change: look for a zero that the function only touches
+      let px = x0 + (i + 0.5)*dx, py = y0 + (j + 0.5)*dy;
+      const f0 = fun(px, py), gx0 = dfx(px, py), gy0 = dfy(px, py), gg0 = gx0*gx0 + gy0*gy0;
+      if (!isFinite(f0) || !(gg0 > 0) || Math.abs(f0) > 1.5*Math.hypot(dx, dy)*Math.sqrt(gg0)) continue;
+      for (let it = 0; it < 60; it++){
+        const fv = fun(px, py), gx = dfx(px, py), gy = dfy(px, py), gg = gx*gx + gy*gy;
+        if (!isFinite(fv) || fv === 0 || !(gg > 0)) break;
+        px -= fv*gx/gg; py -= fv*gy/gg;
+      }
+      const ci = (px - x0)/dx - i, cj = (py - y0)/dy - j;
+      if (ci >= 0 && ci < 1 && cj >= 0 && cj < 1 && Math.abs(fun(px, py)) <= 1e-12*typ) dots.push([px, py]);
+      continue;
+    }
+    const cross = [];
+    for (let e = 0; e < 4; e++){
+      const A = e, B = (e + 1) % 4;
+      if (s[A] === s[B]){ cross.push(null); continue; }
+      const tt = v[A]/(v[A] - v[B]);
+      const px = x0 + (c[A][0] + tt*(c[B][0] - c[A][0]))*dx, py = y0 + (c[A][1] + tt*(c[B][1] - c[A][1]))*dy;
+      const fv = fun(px, py);                                  // reject sign changes through a pole
+      cross.push((isFinite(fv) && Math.abs(fv) <= Math.max(Math.abs(v[A]), Math.abs(v[B]))) ? [px, py] : 'bad');
+    }
+    const idx = [0,1,2,3].filter(e => cross[e] !== null);
+    const link = (e1, e2) => { const P = cross[e1], Q = cross[e2]; if (P !== 'bad' && Q !== 'bad') segs.push([P[0],P[1],Q[0],Q[1]]); };
+    if (idx.length === 2) link(idx[0], idx[1]);
+    else if (idx.length === 4){
+      const vc = fun(x0 + (i + 0.5)*dx, y0 + (j + 0.5)*dy);
+      if ((vc >= 0) === s[0]){ link(0,1); link(2,3); } else { link(3,0); link(1,2); }
+    }
+  }
+  return {segs, dots};
+}
+
+// ---------- Regions between nullclines: one arrow per region ----------
+function regionArrows(sys, W, nx, ny){
+  const N = nx*ny, lab = new Int8Array(N);
+  const dx = (W.xmax - W.xmin)/nx, dy = (W.ymax - W.ymin)/ny;
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++){
+    const x = W.xmin + (i + 0.5)*dx, y = W.ymin + (j + 0.5)*dy, f = sys.f(x,y), g = sys.g(x,y);
+    lab[j*nx + i] = (isFinite(f) && isFinite(g)) ? (Math.sign(f) + 1)*3 + (Math.sign(g) + 1) : -1;
+  }
+  const nb = k => { const i = k % nx, j = (k/nx)|0, r = []; if (i > 0) r.push(k-1); if (i < nx-1) r.push(k+1); if (j > 0) r.push(k-nx); if (j < ny-1) r.push(k+nx); return r; };
+  // distance (in cells) to the nearest region boundary or window edge
+  const dist = new Int32Array(N).fill(-1), q = new Int32Array(N); let qh = 0, qt = 0;
+  for (let k = 0; k < N; k++){
+    if (lab[k] < 0) continue;
+    const i = k % nx, j = (k/nx)|0;
+    if (i === 0 || j === 0 || i === nx-1 || j === ny-1 || nb(k).some(m => lab[m] !== lab[k])){ dist[k] = 0; q[qt++] = k; }
+  }
+  while (qh < qt){ const k = q[qh++]; for (const m of nb(k)) if (dist[m] < 0 && lab[m] === lab[k]){ dist[m] = dist[k] + 1; q[qt++] = m; } }
+  // connected regions; arrow at the deepest cell of each
+  const comp = new Int8Array(N), out = [];
+  for (let k0 = 0; k0 < N; k0++){
+    if (lab[k0] < 0 || comp[k0]) continue;
+    let size = 0, best = k0; const stack = [k0]; comp[k0] = 1;
+    while (stack.length){
+      const k = stack.pop(); size++;
+      if (dist[k] > dist[best]) best = k;
+      for (const m of nb(k)) if (!comp[m] && lab[m] === lab[k0]){ comp[m] = 1; stack.push(m); }
+    }
+    if (size >= 0.004*N && dist[best] >= 3){
+      const i = best % nx, j = (best/nx)|0, L = lab[best];
+      out.push({x: W.xmin + (i + 0.5)*dx, y: W.ymin + (j + 0.5)*dy, sf: Math.floor(L/3) - 1, sg: L % 3 - 1});
+    }
+  }
+  return out;
+}
+
+// ---------- Trajectories: RK4 with steps of about 1.2 screen pixels ----------
+// V is a view: {xmin,xmax,ymin,ymax,sx,sy} (sx, sy = pixels per unit).
+// occ (optional): set of 6-pixel cells already used by other trajectories; a new trajectory
+// stops once it has run alongside an existing one for about 25 pixels.
+const occKey = (x, y, V) => Math.floor(x*V.sx/6)*1e7 + Math.floor(y*V.sy/6);
+function markOcc(occ, pts, V){ for (const p of pts) occ.add(occKey(p[0], p[1], V)); }
+function integrate(F, x0, y0, dir, V, stops, maxSteps, occ){
+  maxSteps = maxSteps || 6000;
+  const pts = [[x0, y0]];
+  const mx = 0.06*(V.xmax - V.xmin), my = 0.06*(V.ymax - V.ymin);
+  let x = x0, y = y0, travelled = 0, overlap = 0, crowd = 0;
+  const visited = new Map();     // 4-pixel cells already crossed by this trajectory (stops tight spirals)
+  pts.closed = false;
+  for (let k = 0; k < maxSteps; k++){
+    const k1 = F(x, y);
+    if (!isFinite(k1[0]) || !isFinite(k1[1])) break;
+    const sp = Math.hypot(k1[0]*V.sx, k1[1]*V.sy);
+    if (sp < 1e-12) break;
+    const h = dir*1.2/sp;
+    const k2 = F(x + h/2*k1[0], y + h/2*k1[1]);
+    const k3 = F(x + h/2*k2[0], y + h/2*k2[1]);
+    const k4 = F(x + h*k3[0], y + h*k3[1]);
+    const nx = x + h/6*(k1[0] + 2*k2[0] + 2*k3[0] + k4[0]);
+    const ny = y + h/6*(k1[1] + 2*k2[1] + 2*k3[1] + k4[1]);
+    if (!isFinite(nx) || !isFinite(ny)) break;
+    const jump = Math.hypot((nx - x)*V.sx, (ny - y)*V.sy);
+    if (jump > 6) break;
+    x = nx; y = ny; pts.push([x, y]); travelled += jump;
+    if (x < V.xmin - mx || x > V.xmax + mx || y < V.ymin - my || y > V.ymax + my) break;
+    let hit = null;
+    for (const e of stops) if (Math.hypot((x - e[0])*V.sx, (y - e[1])*V.sy) < 1.2){ hit = e; break; }
+    if (hit){ pts.push([hit[0], hit[1]]); break; }
+    if (travelled > 40 && Math.hypot((x - x0)*V.sx, (y - y0)*V.sy) < 1.0){ pts.push([x0, y0]); pts.closed = true; break; }
+    const key = Math.floor(x*V.sx/4)*1e7 + Math.floor(y*V.sy/4), prev = visited.get(key);
+    if (prev === undefined){ visited.set(key, k); overlap = 0; }
+    else if (k - prev > 25){ if (++overlap > 20) break; }
+    else overlap = 0;
+    if (occ){ if (occ.has(occKey(x, y, V))){ if (++crowd > 20) break; } else crowd = 0; }
+  }
+  return pts;
+}
+// Whole trajectory through (x, y), in forward-time order.
+function trajectoryThrough(F, x, y, V, stops, maxSteps, occ){
+  const f = integrate(F, x, y, 1, V, stops, maxSteps, occ);
+  let t = f;
+  if (!f.closed) t = integrate(F, x, y, -1, V, stops, maxSteps, occ).reverse().concat(f.slice(1));
+  if (occ) markOcc(occ, t, V);
+  return t;
+}
+// Stable and unstable curves of a saddle, each in forward-time order.
+function separatrices(F, e, cls, V, stops){
+  const out = [];
+  if (cls.key !== 'saddle') return out;
+  for (const lam of cls.lambdas){
+    const v = eigvec(cls.J, lam), del = 3/Math.hypot(v[0]*V.sx, v[1]*V.sy);
+    for (const s of [1, -1]){
+      const x0 = e.x + s*del*v[0], y0 = e.y + s*del*v[1];
+      if (lam > 0){ const p = integrate(F, x0, y0, 1, V, stops); p.unshift([e.x, e.y]); out.push({pts:p, lam}); }
+      else { const p = integrate(F, x0, y0, -1, V, stops).reverse(); p.push([e.x, e.y]); out.push({pts:p, lam}); }
+    }
+  }
+  return out;
+}
+// ===MATH END===
+
+// =====================================================================
+// Interface
+// =====================================================================
+const COL = {sink:'#2563eb', source:'#dc2626', saddle:'#7c3aed', undet:'#6b7280',
+             ncx:'#059669', ncy:'#ea580c', traj:'#374151', sep:'#111827', field:'#b4bbc6',
+             grid:'#eef0f3', axis:'#9ca3af', ink:'#1f2937'};
+
+const PRESETS = [
+  {name:'Competing species', f:'x(3 - x - 2y)', g:'y(2 - x - y)', W:[-0.5, 3.5, -0.5, 2.5]},
+  {name:'Predator–prey (Lotka–Volterra)', f:'x(1 - y)', g:'y(x - 1)', W:[-0.5, 3.5, -0.5, 3]},
+  {name:'Damped pendulum', f:'y', g:'-sin(x) - 0.5y', W:[-7, 7, -3.5, 3.5]},
+  {name:'Undamped pendulum', f:'y', g:'-sin(x)', W:[-7, 7, -3.5, 3.5]},
+  {name:'Van der Pol oscillator', f:'y', g:'-x + (1 - x^2)y', W:[-3.5, 3.5, -3.5, 3.5]},
+  {name:'Linear center, nonlinear spiral source', f:'-y + x(x^2 + y^2)', g:'x + y(x^2 + y^2)', W:[-1.5, 1.5, -1.5, 1.5]},
+  {name:'Linear center, nonlinear spiral sink', f:'-y - x(x^2 + y^2)', g:'x - y(x^2 + y^2)', W:[-1.5, 1.5, -1.5, 1.5]},
+  {name:'Zero eigenvalue (saddle-node)', f:'y - x^2', g:'-y', W:[-2, 2, -2, 2]},
+  {name:'Repeated eigenvalue', f:'-x', g:'-y + x^2', W:[-2, 2, -2, 2]},
+  {name:'Custom', custom:true}
+];
+
+const $ = id => document.getElementById(id);
+const S = {sys:null, F:null, W:null, eqs:[], ncF:[], ncG:[], regions:[], trajs:[], sel:null, manyEq:false};
+let mainCtx, linCtx, nlCtx, MV, localSize = 190;
+
+// ---------- Canvas helpers ----------
+function setupCanvas(cv, w, h){
+  const r = window.devicePixelRatio || 1;
+  cv.width = Math.round(w*r); cv.height = Math.round(h*r);
+  cv.style.width = w + 'px'; cv.style.height = h + 'px';
+  const ctx = cv.getContext('2d'); ctx.setTransform(r, 0, 0, r, 0, 0); return ctx;
+}
+function makeView(W, left, top, pw, ph){
+  const sx = pw/(W.xmax - W.xmin), sy = ph/(W.ymax - W.ymin);
+  return {...W, left, top, pw, ph, sx, sy,
+    X: x => left + (x - W.xmin)*sx, Y: y => top + (W.ymax - y)*sy,
+    ix: px => W.xmin + (px - left)/sx, iy: py => W.ymax - (py - top)/sy};
+}
+function line(ctx, x1, y1, x2, y2){ ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
+function head(ctx, x, y, ux, uy, size, color){
+  const m = Math.hypot(ux, uy); if (!m) return; ux /= m; uy /= m;
+  ctx.beginPath();
+  ctx.moveTo(x + ux*size*0.6, y + uy*size*0.6);
+  ctx.lineTo(x - ux*size*0.6 - uy*size*0.45, y - uy*size*0.6 + ux*size*0.45);
+  ctx.lineTo(x - ux*size*0.6 + uy*size*0.45, y - uy*size*0.6 - ux*size*0.45);
+  ctx.closePath(); ctx.fillStyle = color; ctx.fill();
+}
+function arrow(ctx, cx, cy, ux, uy, len, color, width, hs, halo){
+  const m = Math.hypot(ux, uy); if (!m) return; ux /= m; uy /= m;
+  const x1 = cx - ux*len/2, y1 = cy - uy*len/2, x2 = cx + ux*len/2, y2 = cy + uy*len/2;
+  if (halo){ ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = width + 4; line(ctx, x1, y1, x2, y2); }
+  ctx.strokeStyle = color; ctx.lineWidth = width; line(ctx, x1, y1, x2 - ux*hs*0.5, y2 - uy*hs*0.5);
+  head(ctx, x2 - ux*hs*0.3, y2 - uy*hs*0.3, ux, uy, hs, color);
+}
+// Polyline (math coordinates) with arrowheads in the direction of increasing time.
+function drawPath(ctx, V, pts, color, width, every, hs){
+  if (pts.length < 2) return;
+  ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineJoin = 'round';
+  ctx.beginPath();
+  for (let i = 0; i < pts.length; i++){ const X = V.X(pts[i][0]), Y = V.Y(pts[i][1]); if (i) ctx.lineTo(X, Y); else ctx.moveTo(X, Y); }
+  ctx.stroke();
+  let acc = 0, next = every*0.5;
+  for (let i = 1; i < pts.length; i++){
+    const ax = V.X(pts[i-1][0]), ay = V.Y(pts[i-1][1]), bx = V.X(pts[i][0]), by = V.Y(pts[i][1]);
+    const L = Math.hypot(bx - ax, by - ay);
+    if (acc + L >= next && L > 0){ head(ctx, bx, by, bx - ax, by - ay, hs, color); next += every; }
+    acc += L;
+  }
+}
+function eqDot(ctx, X, Y, cls, r){
+  const col = COL[cls.kind];
+  ctx.beginPath(); ctx.arc(X, Y, r, 0, 2*Math.PI);
+  if (cls.rel === 'ok'){ ctx.fillStyle = col; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); }
+  else { ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.stroke(); }
+}
+
+// ---------- Axes ----------
+function niceStep(range, target){
+  const raw = range/target, mag = Math.pow(10, Math.floor(Math.log10(raw))), n = raw/mag;
+  return (n < 1.5 ? 1 : n < 3.5 ? 2 : n < 7.5 ? 5 : 10)*mag;
+}
+function fmtTick(v, step){
+  const dec = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
+  let s = v.toFixed(dec); if (parseFloat(s) === 0) s = '0';
+  return s.replace('-', '−');
+}
+function drawAxes(ctx, V){
+  const xs = niceStep(V.xmax - V.xmin, Math.max(4, V.pw/80)), ys = niceStep(V.ymax - V.ymin, Math.max(4, V.ph/70));
+  ctx.lineWidth = 1; ctx.strokeStyle = COL.grid;
+  const xt = [], yt = [];
+  for (let v = Math.ceil(V.xmin/xs - 1e-9)*xs; v <= V.xmax + 1e-9*xs; v += xs) xt.push(v);
+  for (let v = Math.ceil(V.ymin/ys - 1e-9)*ys; v <= V.ymax + 1e-9*ys; v += ys) yt.push(v);
+  for (const v of xt) line(ctx, V.X(v), V.top, V.X(v), V.top + V.ph);
+  for (const v of yt) line(ctx, V.left, V.Y(v), V.left + V.pw, V.Y(v));
+  ctx.strokeStyle = COL.axis; ctx.lineWidth = 1.5;
+  if (V.xmin < 0 && V.xmax > 0) line(ctx, V.X(0), V.top, V.X(0), V.top + V.ph);
+  if (V.ymin < 0 && V.ymax > 0) line(ctx, V.left, V.Y(0), V.left + V.pw, V.Y(0));
+  ctx.strokeStyle = '#d1d5db'; ctx.lineWidth = 1; ctx.strokeRect(V.left, V.top, V.pw, V.ph);
+  ctx.font = '14px system-ui,-apple-system,Segoe UI,sans-serif'; ctx.fillStyle = '#4b5563';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  for (const v of xt) ctx.fillText(fmtTick(v, xs), V.X(v), V.top + V.ph + 6);
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  for (const v of yt) ctx.fillText(fmtTick(v, ys), V.left - 7, V.Y(v));
+  ctx.font = 'italic 20px "Cambria Math","Times New Roman",serif'; ctx.fillStyle = COL.ink;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('x', V.left + V.pw/2, V.top + V.ph + 31);
+  ctx.fillText('y', V.left - 38, V.top + V.ph/2);
+}
+
+// ---------- Main phase plane ----------
+function drawMain(){
+  const ctx = mainCtx, V = MV, cv = $('main');
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  if (!S.sys) return;
+  drawAxes(ctx, V);
+  ctx.save(); ctx.beginPath(); ctx.rect(V.left, V.top, V.pw, V.ph); ctx.clip();
+
+  if ($('cbDF').checked){
+    const sp = 38, nx = Math.floor(V.pw/sp), ny = Math.floor(V.ph/sp);
+    const gx = V.pw/nx, gy = V.ph/ny;
+    ctx.lineWidth = 1.3;
+    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++){
+      const X = V.left + (i + 0.5)*gx, Y = V.top + (j + 0.5)*gy;
+      const [u, v] = S.F(V.ix(X), V.iy(Y));
+      if (!isFinite(u) || !isFinite(v) || (u === 0 && v === 0)) continue;
+      arrow(ctx, X, Y, u*V.sx, -v*V.sy, 0.68*Math.min(gx, gy), COL.field, 1.3, 7, false);
+    }
+  }
+
+  const stops = S.eqs.map(e => [e.x, e.y]);
+  for (const t of S.trajs) drawPath(ctx, V, t, COL.traj, 1.6, 130, 9);
+  if ($('cbSep').checked)
+    for (const e of S.eqs) for (const s of separatrices(S.F, e, e.cls, V, stops)) drawPath(ctx, V, s.pts, COL.sep, 2.6, 150, 11);
+
+  if ($('cbNC').checked){
+    ctx.lineWidth = 3; ctx.lineCap = 'round';
+    for (const [nc, col] of [[S.ncF, COL.ncx], [S.ncG, COL.ncy]]){
+      ctx.strokeStyle = col; ctx.fillStyle = col;
+      for (const s of nc.segs) line(ctx, V.X(s[0]), V.Y(s[1]), V.X(s[2]), V.Y(s[3]));
+      for (const p of nc.dots){ ctx.beginPath(); ctx.arc(V.X(p[0]), V.Y(p[1]), 1.7, 0, 2*Math.PI); ctx.fill(); }
+    }
+    ctx.lineCap = 'butt';
+    if ($('cbReg').checked) for (const r of S.regions) arrow(ctx, V.X(r.x), V.Y(r.y), r.sf, -r.sg, 34, COL.ink, 2.6, 13, true);
+    if ($('cbNCA').checked){
+      nullclineArrows(ctx, V, S.ncF, S.sys.g, true, COL.ncx);    // on x′ = 0 the motion is vertical
+      nullclineArrows(ctx, V, S.ncG, S.sys.f, false, COL.ncy);   // on y′ = 0 the motion is horizontal
+    }
+  }
+  ctx.restore();
+
+  if ($('cbEq').checked){
+    for (const e of S.eqs) eqDot(ctx, V.X(e.x), V.Y(e.y), e.cls, 7.5);
+    if (S.sel){
+      ctx.beginPath(); ctx.arc(V.X(S.sel.x), V.Y(S.sel.y), 13, 0, 2*Math.PI);
+      ctx.strokeStyle = COL.ink; ctx.lineWidth = 2; ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]);
+    }
+  }
+}
+function nullclineArrows(ctx, V, nc, other, vertical, color){
+  const placed = [];
+  const pts = nc.segs.map(s => [(s[0] + s[2])/2, (s[1] + s[3])/2]).concat(nc.dots);
+  for (const [mx, my] of pts){
+    const X = V.X(mx), Y = V.Y(my);
+    if (X < V.left + 8 || X > V.left + V.pw - 8 || Y < V.top + 8 || Y > V.top + V.ph - 8) continue;
+    if (S.eqs.some(e => Math.hypot(V.X(e.x) - X, V.Y(e.y) - Y) < 24)) continue;
+    if (placed.some(p => Math.hypot(p[0] - X, p[1] - Y) < 72)) continue;
+    const val = other(mx, my);
+    if (!isFinite(val) || val === 0) continue;
+    placed.push([X, Y]);
+    if (vertical) arrow(ctx, X, Y, 0, val > 0 ? -1 : 1, 22, color, 2.6, 12, true);
+    else arrow(ctx, X, Y, val > 0 ? 1 : -1, 0, 22, color, 2.6, 12, true);
+  }
+}
+
+// ---------- Local picture ----------
+function zoomRadius(){
+  const w = S.W ? S.W.xmax - S.W.xmin : 4;
+  return w*0.005*Math.pow(50, +$('zoomR').value/100);
+}
+function drawLocalPanel(ctx, V, F, stops, c, cls){
+  const s = localSize;
+  ctx.clearRect(0, 0, s, s);
+  ctx.strokeStyle = COL.grid; ctx.lineWidth = 1.2;
+  line(ctx, V.X(c.x), 0, V.X(c.x), s); line(ctx, 0, V.Y(c.y), s, V.Y(c.y));
+  const r = (V.xmax - V.xmin)/2;
+  if ($('cbEig').checked && cls.lambdas && cls.lambdas.length === 2){
+    ctx.setLineDash([7, 5]); ctx.lineWidth = 2;
+    for (const lam of cls.lambdas){
+      const v = eigvec(cls.J, lam);
+      ctx.strokeStyle = Math.abs(lam) < 1e-9*Math.max(1, Math.abs(cls.tr)) ? '#9ca3af' : lam < 0 ? '#93b4f5' : '#f2a3a3';
+      line(ctx, V.X(c.x - 2*r*v[0]), V.Y(c.y - 2*r*v[1]), V.X(c.x + 2*r*v[0]), V.Y(c.y + 2*r*v[1]));
+    }
+    ctx.setLineDash([]);
+  }
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, s, s); ctx.clip();
+  const seeds = [];
+  for (let k = 0; k < 12; k++){ const a = 2*Math.PI*k/12 + 0.2; seeds.push([0.85*r*Math.cos(a), 0.85*r*Math.sin(a)]); }
+  for (let k = 0; k < 6; k++){ const a = 2*Math.PI*k/6 + 0.55; seeds.push([0.45*r*Math.cos(a), 0.45*r*Math.sin(a)]); }
+  const occ = new Set();
+  for (const [u, v] of seeds) drawPath(ctx, V, trajectoryThrough(F, c.x + u, c.y + v, V, stops, 3000, occ), COL.traj, 1.4, 80, 8);
+  for (const sp of separatrices(F, c, cls, V, stops)) drawPath(ctx, V, sp.pts, COL.sep, 2.4, 90, 10);
+  ctx.restore();
+  eqDot(ctx, V.X(c.x), V.Y(c.y), cls, 6.5);
+}
+function drawLocal(){
+  const s = localSize;
+  if (!S.sel){
+    linCtx.clearRect(0, 0, s, s); nlCtx.clearRect(0, 0, s, s);
+    $('cls').innerHTML = '<div class="placeholder">Click an equilibrium point in the phase plane.</div>';
+    return;
+  }
+  const e = S.sel, cls = e.cls, r = zoomRadius();
+  const [a, b, c, d] = cls.J;
+  if (cls.key !== 'undef'){
+    const VL = makeView({xmin:-r, xmax:r, ymin:-r, ymax:r}, 0, 0, s, s);
+    drawLocalPanel(linCtx, VL, (u, v) => [a*u + b*v, c*u + d*v], [[0, 0]], {x:0, y:0}, cls);
+  } else linCtx.clearRect(0, 0, s, s);
+  const VN = makeView({xmin:e.x - r, xmax:e.x + r, ymin:e.y - r, ymax:e.y + r}, 0, 0, s, s);
+  drawLocalPanel(nlCtx, VN, S.F, S.eqs.map(q => [q.x, q.y]), e, cls);
+
+  const badge = {ok:['b-ok','Reliable'], partial:['b-partial','Stability reliable, type not'], no:['b-no','Not determined by linearization']}[cls.rel];
+  $('cls').innerHTML =
+    `<div class="cls-name" style="color:${COL[cls.kind]}">${cls.name}</div>
+     <div><b>Eigenvalues:</b> ${cls.eig}</div>
+     <span class="badge ${badge[0]}">${badge[1]}</span>
+     <p>${cls.text}</p>` +
+    (cls.rel === 'ok' ? '' : '<p class="small">The zoomed picture on the right is numerical evidence, not a proof.</p>');
+}
+
+// ---------- Legend and notes ----------
+function updateLegend(){
+  let h = `<span><span class="dot" style="background:${COL.sink}"></span>sink</span>
+           <span><span class="dot" style="background:${COL.source}"></span>source</span>
+           <span><span class="dot" style="background:${COL.saddle}"></span>saddle</span>
+           <span><span class="dot hollow" style="border-color:${COL.undet}"></span>hollow: linear type may not carry over</span>`;
+  if ($('cbNC').checked)
+    h += `<span><span class="ln" style="border-color:${COL.ncx}"></span><i>x</i>-nullcline (<i>x</i>′ = 0)</span>
+          <span><span class="ln" style="border-color:${COL.ncy}"></span><i>y</i>-nullcline (<i>y</i>′ = 0)</span>`;
+  $('legend').innerHTML = h;
+  const note = $('note');
+  if (!S.sys){ note.textContent = ''; return; }
+  if (S.manyEq){ note.className = 'note warn'; note.textContent = 'Many equilibria were found. The system may have a whole curve of equilibria, and none of them is isolated.'; }
+  else if (!S.eqs.length){ note.className = 'note'; note.textContent = 'No equilibrium points were found in this window.'; }
+  else { note.className = 'note'; note.textContent = 'Equilibrium points are located numerically, and only inside the window shown.'; }
+}
+function syncSubToggles(){
+  const on = $('cbNC').checked;
+  for (const id of ['cbReg', 'cbNCA']) $(id).disabled = !on;
+  $('lbReg').classList.toggle('off', !on); $('lbNCA').classList.toggle('off', !on);
+}
+
+// ---------- Layout ----------
+function layout(){
+  const wrap = $('mainwrap');
+  const w = Math.max(360, wrap.clientWidth);
+  const wide = window.innerWidth > 900;
+  const h = Math.max(360, Math.min(Math.round(w*0.8), wide ? window.innerHeight - 90 : w));
+  mainCtx = setupCanvas($('main'), w, h);
+  MV = S.W ? makeView(S.W, 58, 14, w - 58 - 16, h - 14 - 48) : null;
+  const lw = document.querySelector('.local').clientWidth - 28;
+  localSize = Math.max(140, Math.floor((lw - 10)/2) - 2);
+  linCtx = setupCanvas($('lin'), localSize, localSize);
+  nlCtx = setupCanvas($('nl'), localSize, localSize);
+  drawMain(); drawLocal();
+}
+
+// ---------- Plotting a system ----------
+function readWindow(){
+  const W = {xmin:+$('xmin').value, xmax:+$('xmax').value, ymin:+$('ymin').value, ymax:+$('ymax').value};
+  if (![W.xmin, W.xmax, W.ymin, W.ymax].every(isFinite) || !(W.xmin < W.xmax) || !(W.ymin < W.ymax))
+    throw new Error('Check the window: each lower bound must be less than the upper bound.');
+  return W;
+}
+function plot(){
+  $('err').textContent = '';
+  let sys, W;
+  try { sys = buildSystem($('fIn').value, $('gIn').value); W = readWindow(); }
+  catch (e){ $('err').textContent = e.message; return; }
+  S.sys = sys; S.F = (x, y) => [sys.f(x, y), sys.g(x, y)]; S.W = W;
+  S.trajs = []; S.sel = null;
+  const eqs = findEquilibria(sys, W);
+  S.manyEq = eqs.length > 30;
+  S.eqs = eqs.map(e => ({...e, cls: classify(jacobian(sys, e.x, e.y))}));
+  S.ncF = contour(sys.f, sys.fx, sys.fy, W, 300, 300);
+  S.ncG = contour(sys.g, sys.gx, sys.gy, W, 300, 300);
+  S.regions = regionArrows(sys, W, 160, 120);
+  updateZoomField(); updateLegend(); layout();
+}
+
+// ---------- Controls ----------
+function loadPreset(i){
+  const p = PRESETS[i]; if (p.custom) return;
+  $('fIn').value = p.f; $('gIn').value = p.g;
+  [$('xmin').value, $('xmax').value, $('ymin').value, $('ymax').value] = p.W;
+  plot();
+}
+PRESETS.forEach((p, i) => { const o = document.createElement('option'); o.value = i; o.textContent = p.name; $('preset').appendChild(o); });
+$('preset').addEventListener('change', e => loadPreset(+e.target.value));
+$('plotBtn').addEventListener('click', plot);
+for (const id of ['fIn', 'gIn']) $(id).addEventListener('input', () => { $('preset').value = PRESETS.length - 1; });
+for (const id of ['fIn', 'gIn', 'xmin', 'xmax', 'ymin', 'ymax']) $(id).addEventListener('keydown', e => { if (e.key === 'Enter') plot(); });
+
+for (const id of ['cbEq', 'cbDF', 'cbSep', 'cbReg', 'cbNCA']) $(id).addEventListener('change', drawMain);
+$('cbNC').addEventListener('change', () => { syncSubToggles(); updateLegend(); drawMain(); });
+$('cbEig').addEventListener('change', drawLocal);
+
+function updateZoomField(){ $('zoomN').value = +zoomRadius().toPrecision(3); }
+$('zoomR').addEventListener('input', () => { updateZoomField(); drawLocal(); });
+$('zoomN').addEventListener('change', () => {
+  const r = +$('zoomN').value, w = S.W ? S.W.xmax - S.W.xmin : 4;
+  if (!(r > 0)) { updateZoomField(); return; }
+  const s = Math.max(0, Math.min(100, 100*Math.log(r/(0.005*w))/Math.log(50)));
+  $('zoomR').value = s; updateZoomField(); drawLocal();
+});
+
+$('sketchBtn').addEventListener('click', () => {
+  if (!S.sys) return;
+  const stops = S.eqs.map(e => [e.x, e.y]), nx = 9, ny = 7, occ = currentOcc();
+  for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++){
+    const x = MV.xmin + (i + 0.5)*(MV.xmax - MV.xmin)/nx, y = MV.ymin + (j + 0.5)*(MV.ymax - MV.ymin)/ny;
+    if (occ.has(occKey(x, y, MV))) continue;              // already covered by a drawn trajectory
+    S.trajs.push(trajectoryThrough(S.F, x, y, MV, stops, 6000, occ));
+  }
+  drawMain();
+});
+function currentOcc(){ const occ = new Set(); for (const t of S.trajs) markOcc(occ, t, MV); return occ; }
+$('clearBtn').addEventListener('click', () => { S.trajs = []; drawMain(); });
+
+function eventXY(e){ const r = $('main').getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+function eqNear(X, Y){
+  if (!$('cbEq').checked) return null;
+  let best = null, bd = 14;
+  for (const q of S.eqs){ const d = Math.hypot(MV.X(q.x) - X, MV.Y(q.y) - Y); if (d < bd){ bd = d; best = q; } }
+  return best;
+}
+const inPlot = (X, Y) => MV && X >= MV.left && X <= MV.left + MV.pw && Y >= MV.top && Y <= MV.top + MV.ph;
+$('main').addEventListener('mousemove', e => {
+  const [X, Y] = eventXY(e);
+  $('main').style.cursor = !inPlot(X, Y) ? 'default' : eqNear(X, Y) ? 'pointer' : $('cbClick').checked ? 'crosshair' : 'default';
+});
+$('main').addEventListener('click', e => {
+  if (!S.sys) return;
+  const [X, Y] = eventXY(e); if (!inPlot(X, Y)) return;
+  const q = eqNear(X, Y);
+  if (q){ S.sel = q; drawMain(); drawLocal(); return; }
+  if ($('cbClick').checked){
+    S.trajs.push(trajectoryThrough(S.F, MV.ix(X), MV.iy(Y), MV, S.eqs.map(e => [e.x, e.y]), 6000, currentOcc()));
+    drawMain();
+  }
+});
+
+window.addEventListener('resize', layout);
+syncSubToggles();
+loadPreset(0);
+</script>
+</body>
+</html>
