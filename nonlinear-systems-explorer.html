@@ -7,101 +7,104 @@
 <style>
   :root{
     --ink:#1f2937; --muted:#6b7280; --line:#e5e7eb; --bg:#f8fafc; --accent:#6d28d9;
-    --sink:#2563eb; --source:#dc2626; --saddle:#7c3aed; --undet:#6b7280;
-    --ncx:#059669; --ncy:#ea580c;
   }
   *{box-sizing:border-box}
   body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg)}
-  .app{display:flex;gap:14px;padding:12px;align-items:flex-start}
-  .controls{width:310px;flex:0 0 310px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 16px;font-size:15px;
-            max-height:calc(100vh - 24px);overflow-y:auto;position:sticky;top:12px}
-  h1{font-size:18px;margin:0 0 8px}
-  h2{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:14px 0 6px}
-  .eqrow{display:grid;grid-template-columns:34px 1fr;align-items:center;gap:6px;margin:4px 0}
-  .eqrow label{font-family:"Cambria Math","STIX Two Math","Times New Roman",serif;font-style:italic;font-size:20px}
-  .eqrow input{width:100%;font:15px ui-monospace,Menlo,Consolas,monospace;padding:6px 7px;border:1px solid #d1d5db;border-radius:6px}
-  .win{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:6px 6px;align-items:center;font-size:15px}
-  .win span{font-family:"Cambria Math","Times New Roman",serif;font-size:17px}
-  .win input{width:100%;padding:4px 6px;font-size:14px;border:1px solid #d1d5db;border-radius:6px}
-  select{width:100%;padding:6px;font-size:14px;border-radius:6px;border:1px solid #d1d5db;background:#fff}
-  .btns{display:flex;gap:6px;margin-top:8px}
-  .btns button{flex:1;padding:8px 0;font-size:14px;border:1px solid #d1d5db;border-radius:8px;background:#fff;cursor:pointer}
-  .btns button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-  .btns button:hover{filter:brightness(.96)}
-  .checks label{display:flex;align-items:center;gap:8px;margin:5px 0;cursor:pointer}
-  .checks label.sub{margin-left:24px}
+  .app{padding:10px 12px 12px}
+
+  /* ---------- toolbar ---------- */
+  .toolbar{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:15px;display:flex;flex-direction:column;gap:8px}
+  .trow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
+  .title{font-size:17px;font-weight:700;white-space:nowrap}
+  .grp{display:flex;align-items:center;gap:6px;white-space:nowrap}
+  .tag{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:600}
+  .math{font-family:"Cambria Math","STIX Two Math","Times New Roman",serif;font-style:italic;font-size:19px}
+  .eqin{font:15px ui-monospace,Menlo,Consolas,monospace;padding:5px 7px;border:1px solid #d1d5db;border-radius:6px;width:190px}
+  .win input{width:62px;padding:4px 6px;font-size:14px;border:1px solid #d1d5db;border-radius:6px}
+  select{padding:5px 6px;font-size:14px;border-radius:6px;border:1px solid #d1d5db;background:#fff}
+  button{padding:6px 14px;font-size:14px;border:1px solid #d1d5db;border-radius:8px;background:#fff;cursor:pointer;white-space:nowrap}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button:hover{filter:brightness(.96)}
+  .spacer{flex:1}
+  .checks{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
+  .checks label{display:flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap}
   .checks label.off{color:#b6bcc6;cursor:default}
-  .checks input{width:16px;height:16px;accent-color:var(--accent)}
-  .hint{font-size:13px;color:var(--muted);margin:4px 0 0;line-height:1.35}
-  .err{font-size:14px;color:#b91c1c;margin-top:6px;min-height:0}
-  .stage{flex:1;display:flex;gap:14px;min-width:0;align-items:flex-start}
-  .mainwrap{flex:1;min-width:0}
+  .checks input{width:16px;height:16px;accent-color:var(--accent);margin:0}
+  .sep{width:1px;height:22px;background:var(--line)}
+  .hint{font-size:13px;color:var(--muted)}
+  .err{font-size:14px;color:#b91c1c}
+  .summary{display:none;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:15px;color:var(--ink)}
+  .toolbar.collapsed .full{display:none}
+  .toolbar.collapsed .summary{display:inline}
+
+  /* ---------- graphs ---------- */
+  .stage{display:flex;gap:12px;margin-top:10px;align-items:flex-start}
+  .mainwrap{flex:1.2;min-width:0}
   canvas{background:#fff;border:1px solid var(--line);border-radius:12px;display:block}
-  .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin:8px 4px 0;align-items:center}
+  .legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;margin:6px 4px 0;align-items:center}
   .dot{display:inline-block;width:13px;height:13px;border-radius:50%;vertical-align:-2px;margin-right:5px}
   .hollow{background:#fff;border:3px solid}
   .ln{display:inline-block;width:22px;border-top:3px solid;vertical-align:4px;margin-right:5px}
-  .note{font-size:13px;color:var(--muted);margin:6px 4px 0}
+  .note{font-size:13px;color:var(--muted);margin:4px 4px 0}
   .note.warn{color:#b45309}
-  .local{width:410px;flex:0 0 410px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .local{flex:1;min-width:0;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+  .local h2{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:0 0 8px}
   .pair{display:flex;gap:10px}
   .pair figure{margin:0;flex:1}
   .pair canvas{border-radius:8px}
-  figcaption{font-size:14px;color:var(--muted);text-align:center;margin-top:4px}
-  .zoom{display:grid;grid-template-columns:auto 1fr 70px;gap:8px;align-items:center;margin-top:10px;font-size:14px}
+  figcaption{font-size:15px;color:var(--muted);text-align:center;margin-top:4px}
+  .zoom{display:grid;grid-template-columns:auto 1fr 76px auto;gap:10px;align-items:center;margin-top:10px;font-size:14px}
   .zoom input[type=range]{width:100%;accent-color:var(--accent)}
-  .zoom input[type=number]{width:70px;padding:3px 5px;font-size:14px;border:1px solid #d1d5db;border-radius:6px}
-  .cls-name{font-size:22px;font-weight:700;margin:12px 0 4px}
-  .badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:14px;font-weight:600;margin:6px 0 2px}
+  .zoom input[type=number]{width:76px;padding:3px 5px;font-size:14px;border:1px solid #d1d5db;border-radius:6px}
+  .zoom label.ck{display:flex;align-items:center;gap:6px;white-space:nowrap;cursor:pointer}
+  .zoom label.ck input{accent-color:var(--accent)}
+  .cls-name{font-size:24px;font-weight:700;margin:10px 0 2px}
+  .badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:15px;font-weight:600;margin:6px 0 2px}
   .b-ok{background:#dcfce7;color:#166534}
   .b-partial{background:#fef3c7;color:#92400e}
   .b-no{background:#fee2e2;color:#991b1b}
-  .cls p{margin:6px 0;font-size:15px;line-height:1.4}
+  .cls p{margin:6px 0;font-size:16px;line-height:1.4}
   .cls .small{font-size:13px;color:var(--muted)}
-  .placeholder{color:var(--muted);font-size:15px;margin-top:12px}
-  @media (max-width:1250px){ .stage{flex-direction:column} .local{width:100%;flex:none} }
-  @media (max-width:900px){ .app{flex-direction:column} .controls{width:100%;flex:none;position:static;max-height:none} }
+  .placeholder{color:var(--muted);font-size:16px;margin-top:12px}
+  @media (max-width:1000px){ .stage{flex-direction:column} .mainwrap,.local{width:100%;flex:none} }
 </style>
 </head>
 <body>
 <div class="app">
-  <div class="controls">
-    <h1>Nonlinear Systems Explorer</h1>
-
-    <h2>System</h2>
-    <select id="preset"></select>
-    <div class="eqrow"><label for="fIn">x′ =</label><input id="fIn" type="text" spellcheck="false"></div>
-    <div class="eqrow"><label for="gIn">y′ =</label><input id="gIn" type="text" spellcheck="false"></div>
-    <p class="hint">Use x, y, numbers, + − * / ^, and sin, cos, tan, exp, ln, sqrt, abs, atan, pi. Products like 2xy or x(1 − y) are fine.</p>
-
-    <h2>Window</h2>
-    <div class="win">
-      <span>x</span><input id="xmin" type="number" step="any"><span>to</span><input id="xmax" type="number" step="any">
-      <span>y</span><input id="ymin" type="number" step="any"><span>to</span><input id="ymax" type="number" step="any">
+  <div class="toolbar" id="toolbar">
+    <div class="trow">
+      <span class="title">Nonlinear Systems Explorer</span>
+      <span class="summary" id="summary"></span>
+      <select id="preset" class="full" style="max-width:190px"></select>
+      <span class="grp full"><span class="math">x′</span> =<input id="fIn" class="eqin" type="text" spellcheck="false"></span>
+      <span class="grp full"><span class="math">y′</span> =<input id="gIn" class="eqin" type="text" spellcheck="false"></span>
+      <button id="plotBtn" class="primary full">Plot system</button>
+      <span class="spacer"></span>
+      <button id="hideBtn" title="Hide the controls to give the graphs more room">Hide controls ▲</button>
     </div>
-    <div class="checks"><label><input type="checkbox" id="cbPos"> <span>Only <i>x</i>, <i>y</i> ≥ 0 (populations, amounts)</span></label></div>
-    <div class="btns"><button id="plotBtn" class="primary">Plot system</button></div>
-    <div class="err" id="err"></div>
-
-    <h2>Show</h2>
-    <div class="checks">
-      <label><input type="checkbox" id="cbEq" checked> Equilibrium points</label>
-      <label><input type="checkbox" id="cbNC"> Nullclines</label>
-      <label class="sub" id="lbReg"><input type="checkbox" id="cbReg"> Arrows in regions</label>
-      <label class="sub" id="lbNCA"><input type="checkbox" id="cbNCA"> Arrows on nullclines</label>
-      <label><input type="checkbox" id="cbDF"> Direction field</label>
-      <label><input type="checkbox" id="cbSep"> Saddle separatrices</label>
+    <div class="trow full">
+      <span class="tag">Window</span>
+      <span class="grp win"><span class="math">x</span><input id="xmin" type="number" step="any"> to <input id="xmax" type="number" step="any"></span>
+      <span class="grp win"><span class="math">y</span><input id="ymin" type="number" step="any"> to <input id="ymax" type="number" step="any"></span>
+      <span class="checks"><label><input type="checkbox" id="cbPos"> <span>Only <i>x</i>, <i>y</i> ≥ 0</span></label></span>
+      <span class="hint">Use x, y, + − * / ^, sin, cos, exp, ln, sqrt, atan, pi; 2xy and x(1 − y) work.</span>
+      <span class="err" id="err"></span>
     </div>
-
-    <h2>Phase portrait</h2>
-    <div class="checks">
-      <label><input type="checkbox" id="cbClick" checked> Click the plane to draw trajectories</label>
-    </div>
-    <div class="btns">
+    <div class="trow full">
+      <span class="tag">Show</span>
+      <div class="checks">
+        <label><input type="checkbox" id="cbEq" checked> Equilibria</label>
+        <label><input type="checkbox" id="cbNC"> Nullclines</label>
+        <label id="lbReg"><input type="checkbox" id="cbReg"> Arrows in regions</label>
+        <label id="lbNCA"><input type="checkbox" id="cbNCA"> Arrows on nullclines</label>
+        <label><input type="checkbox" id="cbDF"> Direction field</label>
+        <label><input type="checkbox" id="cbSep"> Separatrices</label>
+        <span class="sep"></span>
+        <label><input type="checkbox" id="cbClick" checked> Click to draw</label>
+      </div>
       <button id="sketchBtn">Sketch portrait</button>
       <button id="clearBtn">Clear</button>
     </div>
-    <p class="hint">Clicking an equilibrium point shows its local picture.</p>
   </div>
 
   <div class="stage">
@@ -111,8 +114,8 @@
       <div class="note" id="note"></div>
     </div>
 
-    <div class="local">
-      <h2 style="margin-top:0">Local picture</h2>
+    <div class="local" id="localPanel">
+      <h2>Local picture</h2>
       <div class="pair">
         <figure><canvas id="lin"></canvas><figcaption>Linearization</figcaption></figure>
         <figure><canvas id="nl"></canvas><figcaption>Nonlinear system, zoomed</figcaption></figure>
@@ -121,9 +124,7 @@
         <label for="zoomR">Zoom radius</label>
         <input type="range" id="zoomR" min="0" max="100" step="1" value="75">
         <input type="number" id="zoomN" step="any" min="0">
-      </div>
-      <div class="checks" style="font-size:14px">
-        <label><input type="checkbox" id="cbEig" checked> Eigenvector directions (dashed)</label>
+        <label class="ck"><input type="checkbox" id="cbEig" checked> Eigenvectors</label>
       </div>
       <div class="cls" id="cls"><div class="placeholder">Click an equilibrium point in the phase plane.</div></div>
     </div>
@@ -539,8 +540,8 @@ const COL = {sink:'#2563eb', source:'#dc2626', saddle:'#7c3aed', undet:'#6b7280'
              grid:'#eef0f3', axis:'#9ca3af', ink:'#1f2937'};
 
 const PRESETS = [
-  {name:'Competing species', f:'x(3 - x - 2y)', g:'y(2 - x - y)', W:[0, 3.5, 0, 2.5], pos:true},
-  {name:'Predator–prey (Lotka–Volterra)', f:'x(1 - y)', g:'y(x - 1)', W:[0, 3.5, 0, 3], pos:true},
+  {name:'Competing species', f:'3x(1 - x/3) - 2xy', g:'2y(1 - y/2) - xy', W:[0, 3.5, 0, 2.5], pos:true},
+  {name:'Predator–prey (Lotka–Volterra)', f:'x - xy', g:'-y + xy', W:[0, 3.5, 0, 3], pos:true},
   {name:'Damped pendulum', f:'y', g:'-sin(x) - 0.5y', W:[-7, 7, -3.5, 3.5]},
   {name:'Undamped pendulum', f:'y', g:'-sin(x)', W:[-7, 7, -3.5, 3.5]},
   {name:'Van der Pol oscillator', f:'y', g:'-x + (1 - x^2)y', W:[-3.5, 3.5, -3.5, 3.5]},
@@ -731,12 +732,6 @@ function drawLocalPanel(ctx, V, F, stops, c, cls, ox, oy){
   const occ = new Set();
   for (const [u, v] of seeds) drawPath(ctx, V, trajectoryThrough(F, c.x + u, c.y + v, V, stops, 3000, occ), COL.traj, 1.4, 80, 8);
   for (const sp of separatrices(F, c, cls, V, stops)) drawPath(ctx, V, sp.pts, COL.sep, 2.4, 90, 10);
-  if ($('cbPos').checked){            // region outside x, y ≥ 0 is not meaningful here
-    ctx.fillStyle = 'rgba(229,231,235,0.92)';
-    const X0 = V.X(-ox), Y0 = V.Y(-oy);
-    if (X0 > 0) ctx.fillRect(0, 0, Math.min(s, X0), s);
-    if (Y0 < s) ctx.fillRect(0, Math.max(0, Y0), s, s);
-  }
   ctx.restore();
   eqDot(ctx, V.X(c.x), V.Y(c.y), cls, 6.5);
 }
@@ -791,11 +786,13 @@ function syncSubToggles(){
 function layout(){
   const wrap = $('mainwrap');
   const w = Math.max(360, wrap.clientWidth);
-  const wide = window.innerWidth > 900;
-  const h = Math.max(360, Math.min(Math.round(w*0.8), wide ? window.innerHeight - 90 : w));
+  const wide = window.innerWidth > 1000;
+  const top = wrap.getBoundingClientRect().top + window.scrollY;
+  const room = window.innerHeight - top - 62;                 // leave room for the legend
+  const h = Math.max(360, wide ? Math.min(room, Math.round(w*0.95)) : Math.round(w*0.8));
   mainCtx = setupCanvas($('main'), w, h);
   MV = S.W ? makeView(S.W, 64, 14, w - 64 - 16, h - 14 - 52) : null;
-  const lw = document.querySelector('.local').clientWidth - 28;
+  const lw = $('localPanel').clientWidth - 24;
   localSize = Math.max(140, Math.floor((lw - 10)/2) - 2);
   linCtx = setupCanvas($('lin'), localSize, localSize);
   nlCtx = setupCanvas($('nl'), localSize, localSize);
@@ -826,7 +823,7 @@ function plot(){
   S.ncF = contour(sys.f, sys.fx, sys.fy, W, 300, 300);
   S.ncG = contour(sys.g, sys.gx, sys.gy, W, 300, 300);
   S.regions = regionArrows(sys, W, 160, 120);
-  updateZoomField(); updateLegend(); layout();
+  updateZoomField(); updateLegend(); updateSummary(); layout();
 }
 
 // ---------- Controls ----------
@@ -839,7 +836,7 @@ function loadPreset(i){
 PRESETS.forEach((p, i) => { const o = document.createElement('option'); o.value = i; o.textContent = p.name; $('preset').appendChild(o); });
 $('preset').addEventListener('change', e => loadPreset(+e.target.value));
 $('plotBtn').addEventListener('click', plot);
-$('cbPos').addEventListener('change', () => { if ($('cbPos').checked) plot(); else drawLocal(); });
+$('cbPos').addEventListener('change', () => { if ($('cbPos').checked) plot(); });
 for (const id of ['fIn', 'gIn']) $(id).addEventListener('input', () => { $('preset').value = PRESETS.length - 1; });
 for (const id of ['fIn', 'gIn', 'xmin', 'xmax', 'ymin', 'ymax']) $(id).addEventListener('keydown', e => { if (e.key === 'Enter') plot(); });
 
@@ -892,6 +889,13 @@ $('main').addEventListener('click', e => {
   }
 });
 
+function updateSummary(){ $('summary').textContent = `x′ = ${$('fIn').value},   y′ = ${$('gIn').value}`; }
+$('hideBtn').addEventListener('click', () => {
+  const tb = $('toolbar'), hide = !tb.classList.contains('collapsed');
+  tb.classList.toggle('collapsed', hide);
+  $('hideBtn').textContent = hide ? 'Show controls ▼' : 'Hide controls ▲';
+  updateSummary(); layout();
+});
 window.addEventListener('resize', layout);
 syncSubToggles();
 loadPreset(0);
