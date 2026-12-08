@@ -74,7 +74,8 @@
   .zoom input[type=number]{width:76px;padding:3px 5px;font-size:14px;border:1px solid #d1d5db;border-radius:6px}
   .zoom label.ck{display:flex;align-items:center;gap:6px;white-space:nowrap;cursor:pointer}
   .zoom label.ck input{accent-color:var(--accent)}
-  .cls-name{font-size:22px;font-weight:700;margin:6px 0 0}
+  .cls-label{font-size:13px;color:var(--muted);margin-top:6px}
+  .cls-name{font-size:22px;font-weight:700;margin:0}
   .badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:15px;font-weight:600;margin:6px 0 2px}
   .b-ok{background:#dcfce7;color:#166534}
   .b-partial{background:#fef3c7;color:#92400e}
@@ -368,23 +369,23 @@ function classify(J){
       lambdas:[(tr - r)/2, (tr + r)/2], text:TXT_OK};
   }
   if (Math.abs(dets) <= t){
-    if (Math.abs(trs) <= t) return {...base, key:'zero2', kind:'undet', rel:'no', name:'Degenerate: both eigenvalues 0',
+    if (Math.abs(trs) <= t) return {...base, key:'zero2', kind:'undet', rel:'no', name:'Both eigenvalues zero',
       eig:'both zero', lambdas:[0], text:'Both eigenvalues are 0, so the linearization cannot decide. The behavior depends on higher-order terms.'};
-    return {...base, key:'zero1', kind:'undet', rel:'no', name:'Degenerate: a zero eigenvalue',
+    return {...base, key:'zero1', kind:'undet', rel:'no', name:'Zero and ' + sgnWord(tr) + ' eigenvalues',
       eig:'one zero, one ' + sgnWord(tr), lambdas:[0, tr],
       text:'One eigenvalue is 0, so the linearization cannot decide. The behavior depends on higher-order terms.'};
   }
   // det > 0
   const st = tr < 0 ? 'sink' : 'source';
-  if (Math.abs(trs) <= t) return {...base, key:'center', kind:'undet', rel:'no', name:'Center (for the linearization)',
+  if (Math.abs(trs) <= t) return {...base, key:'center', kind:'undet', rel:'no', name:'Center',
     eig:'purely imaginary',
     text:'The eigenvalues are purely imaginary. The nonlinear terms decide: the point may be a center, a spiral sink, or a spiral source.'};
   if (Math.abs(discs) <= t) return {...base, key:'repeated', kind:st, rel:'partial',
-    name:(st === 'sink' ? 'Sink' : 'Source') + ' (repeated eigenvalue)', eig:'repeated, ' + sgnWord(tr), lambdas:[tr/2],
-    text:`The stability is reliable: this is a ${st} for the nonlinear system too. The type is not: nonlinear terms can turn the node into a spiral ${st}.`};
+    name:'Repeated ' + st, eig:'repeated, ' + sgnWord(tr), lambdas:[tr/2],
+    text:`The stability is reliable: this is a ${st} for the nonlinear system too. The exact type (repeated, real, or spiral ${st}) is not decided by the linearization alone.`};
   if (discs > t){
     const r = Math.sqrt(disc);
-    return {...base, key:'node', kind:st, rel:'ok', name:'Nodal ' + st, eig:'real, distinct, both ' + sgnWord(tr),
+    return {...base, key:'node', kind:st, rel:'ok', name:'Real ' + st, eig:'real, distinct, both ' + sgnWord(tr),
       lambdas:[(tr - r)/2, (tr + r)/2], text:TXT_OK};
   }
   return {...base, key:'spiral', kind:st, rel:'ok', name:'Spiral ' + st, eig:'complex, ' + sgnWord(tr) + ' real part', text:TXT_OK};
@@ -777,11 +778,14 @@ function drawLocal(){
 
   const badge = {ok:['b-ok','Reliable'], partial:['b-partial','Stability reliable, type not'], no:['b-no','Not determined by linearization']}[cls.rel];
   $('cls').innerHTML =
-    `<div class="cls-name" style="color:${COL[cls.kind]}">${cls.name}</div>
-     <div><b>Eigenvalues:</b> ${cls.eig}</div>
-     <span class="badge ${badge[0]}">${badge[1]}</span>
+    `<div class="cls-label">Linearization type</div>
+     <div class="cls-name" style="color:${COL[cls.kind]}">${cls.name}</div>
+     <div><b>Eigenvalues:</b> ${cls.eig}</div>` +
+    // reliability details only in the Local comparison view, to keep the Phase plane view compact
+    (viewMode !== 'local' ? '' :
+     `<span class="badge ${badge[0]}">${badge[1]}</span>
      <p>${cls.text}</p>` +
-    (cls.rel === 'ok' ? '' : '<p class="small">A zoomed picture of the nonlinear system is numerical evidence, not a proof.</p>');
+     (cls.rel === 'ok' ? '' : '<p class="small">A zoomed picture of the nonlinear system is numerical evidence, not a proof.</p>'));
 }
 
 // ---------- Legend and notes ----------
@@ -819,7 +823,7 @@ function layout(){
     mainCtx = setupCanvas($('main'), w, h);
     MV = S.W ? makeView(S.W, 64, 14, w - 64 - 16, h - 14 - 52) : null;
     // linearization only: as large as fits above the classification
-    localSize = Math.max(240, Math.min(lw, wide ? room - 200 : lw));
+    localSize = Math.max(240, Math.min(lw, wide ? room - 125 : lw));
   } else {
     // both local pictures side by side, beside a 280-px column for zoom and classification
     const pw = lw - 280 - 18;
