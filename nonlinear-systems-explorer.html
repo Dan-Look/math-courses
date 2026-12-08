@@ -33,13 +33,14 @@
   .sep{width:1px;height:22px;background:var(--line)}
   .hint{font-size:13px;color:var(--muted)}
   .err{font-size:14px;color:#b91c1c}
-  .summary{display:none;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:15px;color:var(--ink)}
-  .toolbar.collapsed .full{display:none}
-  .toolbar.collapsed .summary{display:inline}
+  .seg{display:flex;border:1px solid #d1d5db;border-radius:8px;overflow:hidden}
+  .seg button{border:0;border-radius:0;border-right:1px solid #d1d5db;padding:6px 14px}
+  .seg button:last-child{border-right:0}
+  .seg button.on{background:var(--accent);color:#fff}
 
   /* ---------- graphs ---------- */
   .stage{display:flex;gap:12px;margin-top:10px;align-items:flex-start}
-  .mainwrap{flex:1.2;min-width:0}
+  .mainwrap{flex:1.45;min-width:0}
   canvas{background:#fff;border:1px solid var(--line);border-radius:12px;display:block}
   .legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;margin:6px 4px 0;align-items:center}
   .dot{display:inline-block;width:13px;height:13px;border-radius:50%;vertical-align:-2px;margin-right:5px}
@@ -49,11 +50,23 @@
   .note.warn{color:#b45309}
   .local{flex:1;min-width:0;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
   .local h2{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:0 0 8px}
-  .pair{display:flex;gap:10px}
+  .localgrid{display:flex;flex-direction:column;gap:6px}
+  .pair{display:flex;gap:12px}
+  .side{min-width:0}
+  #figNl, #zoomRow{display:none}
+  /* local comparison view: no phase plane, both local pictures side by side */
+  .stage.mode-local .mainwrap{display:none}
+  .stage.mode-local .localgrid{flex-direction:row;gap:18px;align-items:flex-start}
+  .stage.mode-local .side{width:280px;flex:0 0 280px}
+  .stage.mode-local #figNl{display:block}
+  .stage.mode-local #zoomRow{display:grid}
   .pair figure{margin:0;flex:1}
-  .pair canvas{border-radius:8px}
+  .pair canvas{border-radius:8px;margin:0 auto}
   figcaption{font-size:15px;color:var(--muted);text-align:center;margin-top:4px}
-  .zoom{display:grid;grid-template-columns:auto 1fr 76px auto;gap:10px;align-items:center;margin-top:10px;font-size:14px}
+  .zoom{grid-template-columns:1fr 76px;gap:6px 10px;align-items:center;margin-top:4px;font-size:15px}
+  .zoom > label:first-child{grid-column:1 / -1}
+  .eigck{display:flex;align-items:center;gap:6px;font-size:15px;margin-top:8px;cursor:pointer}
+  .eigck input{accent-color:var(--accent)}
   .zoom input[type=range]{width:100%;accent-color:var(--accent)}
   .zoom input[type=number]{width:76px;padding:3px 5px;font-size:14px;border:1px solid #d1d5db;border-radius:6px}
   .zoom label.ck{display:flex;align-items:center;gap:6px;white-space:nowrap;cursor:pointer}
@@ -74,12 +87,11 @@
   <div class="toolbar" id="toolbar">
     <div class="trow">
       <span class="title">Nonlinear Systems Explorer</span>
-      <span class="summary" id="summary"></span>
       <select id="preset" class="full" style="max-width:190px"></select>
       <span class="grp full"><span class="math">x′</span> =<input id="fIn" class="eqin" type="text" spellcheck="false"></span>
       <span class="grp full"><span class="math">y′</span> =<input id="gIn" class="eqin" type="text" spellcheck="false"></span>
       <span class="spacer"></span>
-      <button id="hideBtn" title="Hide the controls to give the graphs more room">Hide controls ▲</button>
+      <div class="seg" role="group" aria-label="View"><button id="viewPlane" class="on">Phase plane</button><button id="viewLocal">Local comparison</button></div>
     </div>
     <div class="trow full">
       <span class="tag">Window</span>
@@ -106,7 +118,7 @@
     </div>
   </div>
 
-  <div class="stage">
+  <div class="stage" id="stage">
     <div class="mainwrap" id="mainwrap">
       <canvas id="main"></canvas>
       <div class="legend" id="legend"></div>
@@ -115,17 +127,21 @@
 
     <div class="local" id="localPanel">
       <h2>Local picture</h2>
-      <div class="pair">
-        <figure><canvas id="lin"></canvas><figcaption>Linearization</figcaption></figure>
-        <figure><canvas id="nl"></canvas><figcaption>Nonlinear system, zoomed</figcaption></figure>
+      <div class="localgrid">
+        <div class="pair">
+          <figure id="figLin"><canvas id="lin"></canvas><figcaption>Linearization</figcaption></figure>
+          <figure id="figNl"><canvas id="nl"></canvas><figcaption>Nonlinear system, zoomed</figcaption></figure>
+        </div>
+        <div class="side">
+          <div class="zoom" id="zoomRow">
+            <label for="zoomR">Zoom radius</label>
+            <input type="range" id="zoomR" min="0" max="100" step="1" value="75">
+            <input type="number" id="zoomN" step="any" min="0">
+          </div>
+          <label class="eigck"><input type="checkbox" id="cbEig" checked> Eigenvector directions</label>
+          <div class="cls" id="cls"><div class="placeholder">Click an equilibrium point in the phase plane.</div></div>
+        </div>
       </div>
-      <div class="zoom">
-        <label for="zoomR">Zoom radius</label>
-        <input type="range" id="zoomR" min="0" max="100" step="1" value="75">
-        <input type="number" id="zoomN" step="any" min="0">
-        <label class="ck"><input type="checkbox" id="cbEig" checked> Eigenvectors</label>
-      </div>
-      <div class="cls" id="cls"><div class="placeholder">Click an equilibrium point in the phase plane.</div></div>
     </div>
   </div>
 </div>
@@ -726,8 +742,12 @@ function drawLocalPanel(ctx, V, F, stops, c, cls, ox, oy){
   }
   ctx.save(); ctx.beginPath(); ctx.rect(0, 0, s, s); ctx.clip();
   const seeds = [];
-  for (let k = 0; k < 12; k++){ const a = 2*Math.PI*k/12 + 0.2; seeds.push([0.85*r*Math.cos(a), 0.85*r*Math.sin(a)]); }
-  for (let k = 0; k < 6; k++){ const a = 2*Math.PI*k/6 + 0.55; seeds.push([0.45*r*Math.cos(a), 0.45*r*Math.sin(a)]); }
+  // starting points spread over many directions and distances (golden-angle spiral),
+  // so closed orbits around a center show up at several sizes
+  for (let k = 0; k < 12; k++){
+    const a = 2.39996*k + 0.2, rad = r*(0.92 - 0.75*k/11);
+    seeds.push([rad*Math.cos(a), rad*Math.sin(a)]);
+  }
   const occ = new Set();
   for (const [u, v] of seeds) drawPath(ctx, V, trajectoryThrough(F, c.x + u, c.y + v, V, stops, 3000, occ), COL.traj, 1.4, 80, 8);
   for (const sp of separatrices(F, c, cls, V, stops)) drawPath(ctx, V, sp.pts, COL.sep, 2.4, 90, 10);
@@ -738,7 +758,7 @@ function drawLocal(){
   const s = localSize;
   if (!S.sel){
     linCtx.clearRect(0, 0, s, s); nlCtx.clearRect(0, 0, s, s);
-    $('cls').innerHTML = '<div class="placeholder">Click an equilibrium point in the phase plane.</div>';
+    $('cls').innerHTML = '<div class="placeholder">' + (viewMode === 'local' ? 'Choose a point first: switch to Phase plane and click an equilibrium point.' : 'Click an equilibrium point in the phase plane.') + '</div>';
     return;
   }
   const e = S.sel, cls = e.cls, r = zoomRadius();
@@ -748,7 +768,7 @@ function drawLocal(){
     drawLocalPanel(linCtx, VL, (u, v) => [a*u + b*v, c*u + d*v], [[0, 0]], {x:0, y:0}, cls, e.x, e.y);
   } else linCtx.clearRect(0, 0, s, s);
   const VN = makeView({xmin:e.x - r, xmax:e.x + r, ymin:e.y - r, ymax:e.y + r}, 0, 0, s, s);
-  drawLocalPanel(nlCtx, VN, S.F, S.eqs.map(q => [q.x, q.y]), e, cls, 0, 0);
+  if (viewMode === 'local') drawLocalPanel(nlCtx, VN, S.F, S.eqs.map(q => [q.x, q.y]), e, cls, 0, 0);
 
   const badge = {ok:['b-ok','Reliable'], partial:['b-partial','Stability reliable, type not'], no:['b-no','Not determined by linearization']}[cls.rel];
   $('cls').innerHTML =
@@ -756,7 +776,7 @@ function drawLocal(){
      <div><b>Eigenvalues:</b> ${cls.eig}</div>
      <span class="badge ${badge[0]}">${badge[1]}</span>
      <p>${cls.text}</p>` +
-    (cls.rel === 'ok' ? '' : '<p class="small">The zoomed picture on the right is numerical evidence, not a proof.</p>');
+    (cls.rel === 'ok' ? '' : '<p class="small">A zoomed picture of the nonlinear system is numerical evidence, not a proof.</p>');
 }
 
 // ---------- Legend and notes ----------
@@ -783,19 +803,27 @@ function syncSubToggles(){
 
 // ---------- Layout ----------
 function layout(){
-  const wrap = $('mainwrap');
-  const w = Math.max(360, wrap.clientWidth);
   const wide = window.innerWidth > 1000;
-  const top = wrap.getBoundingClientRect().top + window.scrollY;
-  const room = window.innerHeight - top - 62;                 // leave room for the legend
-  const h = Math.max(360, wide ? Math.min(room, Math.round(w*0.95)) : Math.round(w*0.8));
-  mainCtx = setupCanvas($('main'), w, h);
-  MV = S.W ? makeView(S.W, 64, 14, w - 64 - 16, h - 14 - 52) : null;
+  const top = $('stage').getBoundingClientRect().top + window.scrollY;
+  const room = window.innerHeight - top - 14;                // screen height left for the graphs
   const lw = $('localPanel').clientWidth - 24;
-  localSize = Math.max(140, Math.floor((lw - 10)/2) - 2);
+  if (viewMode === 'plane'){
+    const wrap = $('mainwrap');
+    const w = Math.max(360, wrap.clientWidth);
+    const h = Math.max(360, wide ? Math.min(room - 48, Math.round(w*0.95)) : Math.round(w*0.8));
+    mainCtx = setupCanvas($('main'), w, h);
+    MV = S.W ? makeView(S.W, 64, 14, w - 64 - 16, h - 14 - 52) : null;
+    // linearization only: as large as fits above the classification
+    localSize = Math.max(180, Math.min(lw, wide ? room - 300 : lw));
+  } else {
+    // both local pictures side by side, beside a 280-px column for zoom and classification
+    const pw = lw - 280 - 18;
+    localSize = Math.max(180, Math.min(Math.floor((pw - 12)/2), room - 70));
+  }
   linCtx = setupCanvas($('lin'), localSize, localSize);
   nlCtx = setupCanvas($('nl'), localSize, localSize);
-  drawMain(); drawLocal();
+  if (viewMode === 'plane') drawMain();
+  drawLocal();
 }
 
 // ---------- Plotting a system ----------
@@ -822,7 +850,7 @@ function plot(){
   S.ncF = contour(sys.f, sys.fx, sys.fy, W, 300, 300);
   S.ncG = contour(sys.g, sys.gx, sys.gy, W, 300, 300);
   S.regions = regionArrows(sys, W, 160, 120);
-  updateZoomField(); updateLegend(); updateSummary(); layout();
+  updateZoomField(); updateLegend(); layout();
 }
 
 // ---------- Controls ----------
@@ -904,13 +932,16 @@ $('main').addEventListener('click', e => {
   }
 });
 
-function updateSummary(){ $('summary').textContent = `x′ = ${$('fIn').value},   y′ = ${$('gIn').value}`; }
-$('hideBtn').addEventListener('click', () => {
-  const tb = $('toolbar'), hide = !tb.classList.contains('collapsed');
-  tb.classList.toggle('collapsed', hide);
-  $('hideBtn').textContent = hide ? 'Show controls ▼' : 'Hide controls ▲';
-  updateSummary(); layout();
-});
+let viewMode = 'plane';
+function setView(m){
+  viewMode = m;
+  $('viewPlane').classList.toggle('on', m === 'plane');
+  $('viewLocal').classList.toggle('on', m === 'local');
+  $('stage').classList.toggle('mode-local', m === 'local');
+  layout();
+}
+$('viewPlane').addEventListener('click', () => setView('plane'));
+$('viewLocal').addEventListener('click', () => setView('local'));
 window.addEventListener('resize', layout);
 syncSubToggles();
 loadPreset(0);
