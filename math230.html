@@ -7,6 +7,11 @@
   <meta name="description" content="Math 230 Differential Equations: interactive visualizations.">
   <title>Math 230 · Differential Equations · Dan Look, St. Lawrence University</title>
   <link rel="stylesheet" href="site.css">
+  <style>
+    /* vector arrow over a letter, e.g. Y with an arrow */
+    .vec{position:relative;display:inline-block}
+    .vec::before{content:"\2192";position:absolute;top:-.5em;left:.08em;right:-.08em;text-align:center;font-style:normal;font-size:.62em;line-height:1}
+  </style>
 </head>
 <body>
   <main class="wrap">
@@ -16,7 +21,7 @@
     <p class="intro">Visualizations for Math 230.</p>
     <nav class="jump" aria-label="On this page">
       <a href="#oscillators">Oscillators</a>
-      <a href="#systems">Linear Systems</a>
+      <a href="#systems">Systems</a>
       <a href="#diseases">Diseases &amp; Dice</a>
     </nav>
 
@@ -49,11 +54,11 @@
       </div>
 
       <div class="topic" id="systems">
-        <h3>Linear Systems</h3>
-        <p>Read the behavior of two-dimensional linear systems from their phase portraits, and connect trajectories to the graphs of the component functions.</p>
+        <h3>Systems</h3>
+        <p>Read the behavior of two-dimensional systems from their phase portraits. Connect trajectories to the graphs of the component functions, classify linear systems, and use linearization and nullclines to study nonlinear systems.</p>
         <div class="grid three">
         <a class="card" href="phase-portrait-explorer.html">
-          <span class="glyph" aria-hidden="true"><b style="font-style:normal">x</b>′ = A<b style="font-style:normal">x</b></span>
+          <span class="glyph" aria-hidden="true"><span class="vec">Y</span>′ = A<span class="vec">Y</span></span>
           <h4>Phase Portraits</h4>
           <p>Follow a point along a trajectory and watch its shadows on the axes trace out x(t) and y(t).</p>
           <span class="go">Open explorer →</span>
@@ -62,6 +67,12 @@
           <span class="glyph" aria-hidden="true">D = T²/4</span>
           <h4>Trace–Determinant Plane</h4>
           <p>Drag a point through the trace–determinant plane and watch the phase portrait change through its bifurcations.</p>
+          <span class="go">Open explorer →</span>
+        </a>
+        <a class="card" href="nonlinear-systems-explorer.html">
+          <span class="glyph" aria-hidden="true"><span class="vec">Y</span>′ = F(<span class="vec">Y</span>)</span>
+          <h4>Nonlinear Systems</h4>
+          <p>Find and classify equilibrium points, see when linearization can be trusted, and sketch phase portraits with nullclines.</p>
           <span class="go">Open explorer →</span>
         </a>
       </div>
