@@ -33,6 +33,9 @@
   .sep{width:1px;height:22px;background:var(--line)}
   .hint{font-size:13px;color:var(--muted)}
   .err{font-size:14px;color:#b91c1c}
+  .summary{display:none;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:15px}
+  .toolbar.collapsed .full{display:none}
+  .toolbar.collapsed .summary{display:inline}
   .seg{display:flex;border:1px solid #d1d5db;border-radius:8px;overflow:hidden}
   .seg button{border:0;border-radius:0;border-right:1px solid #d1d5db;padding:6px 14px}
   .seg button:last-child{border-right:0}
@@ -65,13 +68,13 @@
   figcaption{font-size:15px;color:var(--muted);text-align:center;margin-top:4px}
   .zoom{grid-template-columns:1fr 76px;gap:6px 10px;align-items:center;margin-top:4px;font-size:15px}
   .zoom > label:first-child{grid-column:1 / -1}
-  .eigck{display:flex;align-items:center;gap:6px;font-size:15px;margin-top:8px;cursor:pointer}
+  .eigck{display:flex;align-items:center;gap:6px;font-size:15px;margin-top:4px;cursor:pointer}
   .eigck input{accent-color:var(--accent)}
   .zoom input[type=range]{width:100%;accent-color:var(--accent)}
   .zoom input[type=number]{width:76px;padding:3px 5px;font-size:14px;border:1px solid #d1d5db;border-radius:6px}
   .zoom label.ck{display:flex;align-items:center;gap:6px;white-space:nowrap;cursor:pointer}
   .zoom label.ck input{accent-color:var(--accent)}
-  .cls-name{font-size:24px;font-weight:700;margin:10px 0 2px}
+  .cls-name{font-size:22px;font-weight:700;margin:6px 0 0}
   .badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:15px;font-weight:600;margin:6px 0 2px}
   .b-ok{background:#dcfce7;color:#166534}
   .b-partial{background:#fef3c7;color:#92400e}
@@ -90,7 +93,9 @@
       <select id="preset" class="full" style="max-width:190px"></select>
       <span class="grp full"><span class="math">x′</span> =<input id="fIn" class="eqin" type="text" spellcheck="false"></span>
       <span class="grp full"><span class="math">y′</span> =<input id="gIn" class="eqin" type="text" spellcheck="false"></span>
+      <span class="summary" id="summary"></span>
       <span class="spacer"></span>
+      <button id="hideBtn" title="Hide the toolbar to give the graphs more room">Hide toolbar ▲</button>
       <div class="seg" role="group" aria-label="View"><button id="viewPlane" class="on">Phase plane</button><button id="viewLocal">Local comparison</button></div>
     </div>
     <div class="trow full">
@@ -814,7 +819,7 @@ function layout(){
     mainCtx = setupCanvas($('main'), w, h);
     MV = S.W ? makeView(S.W, 64, 14, w - 64 - 16, h - 14 - 52) : null;
     // linearization only: as large as fits above the classification
-    localSize = Math.max(180, Math.min(lw, wide ? room - 300 : lw));
+    localSize = Math.max(240, Math.min(lw, wide ? room - 200 : lw));
   } else {
     // both local pictures side by side, beside a 280-px column for zoom and classification
     const pw = lw - 280 - 18;
@@ -850,7 +855,7 @@ function plot(){
   S.ncF = contour(sys.f, sys.fx, sys.fy, W, 300, 300);
   S.ncG = contour(sys.g, sys.gx, sys.gy, W, 300, 300);
   S.regions = regionArrows(sys, W, 160, 120);
-  updateZoomField(); updateLegend(); layout();
+  updateZoomField(); updateLegend(); updateSummary(); layout();
 }
 
 // ---------- Controls ----------
@@ -932,6 +937,13 @@ $('main').addEventListener('click', e => {
   }
 });
 
+function updateSummary(){ $('summary').textContent = `x′ = ${$('fIn').value},   y′ = ${$('gIn').value}`; }
+$('hideBtn').addEventListener('click', () => {
+  const tb = $('toolbar'), hide = !tb.classList.contains('collapsed');
+  tb.classList.toggle('collapsed', hide);
+  $('hideBtn').textContent = hide ? 'Show toolbar ▼' : 'Hide toolbar ▲';
+  updateSummary(); layout();
+});
 let viewMode = 'plane';
 function setView(m){
   viewMode = m;
