@@ -79,6 +79,7 @@
       <span>x</span><input id="xmin" type="number" step="any"><span>to</span><input id="xmax" type="number" step="any">
       <span>y</span><input id="ymin" type="number" step="any"><span>to</span><input id="ymax" type="number" step="any">
     </div>
+    <div class="checks"><label><input type="checkbox" id="cbPos"> <span>Only <i>x</i>, <i>y</i> ≥ 0 (populations, amounts)</span></label></div>
     <div class="btns"><button id="plotBtn" class="primary">Plot system</button></div>
     <div class="err" id="err"></div>
 
@@ -538,8 +539,8 @@ const COL = {sink:'#2563eb', source:'#dc2626', saddle:'#7c3aed', undet:'#6b7280'
              grid:'#eef0f3', axis:'#9ca3af', ink:'#1f2937'};
 
 const PRESETS = [
-  {name:'Competing species', f:'x(3 - x - 2y)', g:'y(2 - x - y)', W:[-0.5, 3.5, -0.5, 2.5]},
-  {name:'Predator–prey (Lotka–Volterra)', f:'x(1 - y)', g:'y(x - 1)', W:[-0.5, 3.5, -0.5, 3]},
+  {name:'Competing species', f:'x(3 - x - 2y)', g:'y(2 - x - y)', W:[0, 3.5, 0, 2.5], pos:true},
+  {name:'Predator–prey (Lotka–Volterra)', f:'x(1 - y)', g:'y(x - 1)', W:[0, 3.5, 0, 3], pos:true},
   {name:'Damped pendulum', f:'y', g:'-sin(x) - 0.5y', W:[-7, 7, -3.5, 3.5]},
   {name:'Undamped pendulum', f:'y', g:'-sin(x)', W:[-7, 7, -3.5, 3.5]},
   {name:'Van der Pol oscillator', f:'y', g:'-x + (1 - x^2)y', W:[-3.5, 3.5, -3.5, 3.5]},
@@ -629,13 +630,13 @@ function drawAxes(ctx, V){
   ctx.strokeStyle = '#d1d5db'; ctx.lineWidth = 1; ctx.strokeRect(V.left, V.top, V.pw, V.ph);
   ctx.font = '14px system-ui,-apple-system,Segoe UI,sans-serif'; ctx.fillStyle = '#4b5563';
   ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-  for (const v of xt) ctx.fillText(fmtTick(v, xs), V.X(v), V.top + V.ph + 6);
+  for (const v of xt) ctx.fillText(fmtTick(v, xs), V.X(v), V.top + V.ph + 10);
   ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-  for (const v of yt) ctx.fillText(fmtTick(v, ys), V.left - 7, V.Y(v));
+  for (const v of yt) ctx.fillText(fmtTick(v, ys), V.left - 11, V.Y(v));
   ctx.font = 'italic 20px "Cambria Math","Times New Roman",serif'; ctx.fillStyle = COL.ink;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText('x', V.left + V.pw/2, V.top + V.ph + 31);
-  ctx.fillText('y', V.left - 38, V.top + V.ph/2);
+  ctx.fillText('x', V.left + V.pw/2, V.top + V.ph + 35);
+  ctx.fillText('y', V.left - 44, V.top + V.ph/2);
 }
 
 // ---------- Main phase plane ----------
@@ -644,7 +645,7 @@ function drawMain(){
   ctx.clearRect(0, 0, cv.width, cv.height);
   if (!S.sys) return;
   drawAxes(ctx, V);
-  ctx.save(); ctx.beginPath(); ctx.rect(V.left, V.top, V.pw, V.ph); ctx.clip();
+  ctx.save(); ctx.beginPath(); ctx.rect(V.left - 2, V.top - 2, V.pw + 4, V.ph + 4); ctx.clip();
 
   if ($('cbDF').checked){
     const sp = 38, nx = Math.floor(V.pw/sp), ny = Math.floor(V.ph/sp);
@@ -708,7 +709,7 @@ function zoomRadius(){
   const w = S.W ? S.W.xmax - S.W.xmin : 4;
   return w*0.005*Math.pow(50, +$('zoomR').value/100);
 }
-function drawLocalPanel(ctx, V, F, stops, c, cls){
+function drawLocalPanel(ctx, V, F, stops, c, cls, ox, oy){
   const s = localSize;
   ctx.clearRect(0, 0, s, s);
   ctx.strokeStyle = COL.grid; ctx.lineWidth = 1.2;
@@ -730,6 +731,12 @@ function drawLocalPanel(ctx, V, F, stops, c, cls){
   const occ = new Set();
   for (const [u, v] of seeds) drawPath(ctx, V, trajectoryThrough(F, c.x + u, c.y + v, V, stops, 3000, occ), COL.traj, 1.4, 80, 8);
   for (const sp of separatrices(F, c, cls, V, stops)) drawPath(ctx, V, sp.pts, COL.sep, 2.4, 90, 10);
+  if ($('cbPos').checked){            // region outside x, y ≥ 0 is not meaningful here
+    ctx.fillStyle = 'rgba(229,231,235,0.92)';
+    const X0 = V.X(-ox), Y0 = V.Y(-oy);
+    if (X0 > 0) ctx.fillRect(0, 0, Math.min(s, X0), s);
+    if (Y0 < s) ctx.fillRect(0, Math.max(0, Y0), s, s);
+  }
   ctx.restore();
   eqDot(ctx, V.X(c.x), V.Y(c.y), cls, 6.5);
 }
@@ -744,10 +751,10 @@ function drawLocal(){
   const [a, b, c, d] = cls.J;
   if (cls.key !== 'undef'){
     const VL = makeView({xmin:-r, xmax:r, ymin:-r, ymax:r}, 0, 0, s, s);
-    drawLocalPanel(linCtx, VL, (u, v) => [a*u + b*v, c*u + d*v], [[0, 0]], {x:0, y:0}, cls);
+    drawLocalPanel(linCtx, VL, (u, v) => [a*u + b*v, c*u + d*v], [[0, 0]], {x:0, y:0}, cls, e.x, e.y);
   } else linCtx.clearRect(0, 0, s, s);
   const VN = makeView({xmin:e.x - r, xmax:e.x + r, ymin:e.y - r, ymax:e.y + r}, 0, 0, s, s);
-  drawLocalPanel(nlCtx, VN, S.F, S.eqs.map(q => [q.x, q.y]), e, cls);
+  drawLocalPanel(nlCtx, VN, S.F, S.eqs.map(q => [q.x, q.y]), e, cls, 0, 0);
 
   const badge = {ok:['b-ok','Reliable'], partial:['b-partial','Stability reliable, type not'], no:['b-no','Not determined by linearization']}[cls.rel];
   $('cls').innerHTML =
@@ -787,7 +794,7 @@ function layout(){
   const wide = window.innerWidth > 900;
   const h = Math.max(360, Math.min(Math.round(w*0.8), wide ? window.innerHeight - 90 : w));
   mainCtx = setupCanvas($('main'), w, h);
-  MV = S.W ? makeView(S.W, 58, 14, w - 58 - 16, h - 14 - 48) : null;
+  MV = S.W ? makeView(S.W, 64, 14, w - 64 - 16, h - 14 - 52) : null;
   const lw = document.querySelector('.local').clientWidth - 28;
   localSize = Math.max(140, Math.floor((lw - 10)/2) - 2);
   linCtx = setupCanvas($('lin'), localSize, localSize);
@@ -797,6 +804,10 @@ function layout(){
 
 // ---------- Plotting a system ----------
 function readWindow(){
+  if ($('cbPos').checked){            // keep the window inside x, y ≥ 0
+    for (const id of ['xmin', 'ymin']) if (+$(id).value < 0) $(id).value = 0;
+    if (!(+$('xmax').value > 0) || !(+$('ymax').value > 0)) throw new Error('With x, y ≥ 0, the upper bounds must be positive.');
+  }
   const W = {xmin:+$('xmin').value, xmax:+$('xmax').value, ymin:+$('ymin').value, ymax:+$('ymax').value};
   if (![W.xmin, W.xmax, W.ymin, W.ymax].every(isFinite) || !(W.xmin < W.xmax) || !(W.ymin < W.ymax))
     throw new Error('Check the window: each lower bound must be less than the upper bound.');
@@ -821,13 +832,14 @@ function plot(){
 // ---------- Controls ----------
 function loadPreset(i){
   const p = PRESETS[i]; if (p.custom) return;
-  $('fIn').value = p.f; $('gIn').value = p.g;
+  $('fIn').value = p.f; $('gIn').value = p.g; $('cbPos').checked = !!p.pos;
   [$('xmin').value, $('xmax').value, $('ymin').value, $('ymax').value] = p.W;
   plot();
 }
 PRESETS.forEach((p, i) => { const o = document.createElement('option'); o.value = i; o.textContent = p.name; $('preset').appendChild(o); });
 $('preset').addEventListener('change', e => loadPreset(+e.target.value));
 $('plotBtn').addEventListener('click', plot);
+$('cbPos').addEventListener('change', () => { if ($('cbPos').checked) plot(); else drawLocal(); });
 for (const id of ['fIn', 'gIn']) $(id).addEventListener('input', () => { $('preset').value = PRESETS.length - 1; });
 for (const id of ['fIn', 'gIn', 'xmin', 'xmax', 'ymin', 'ymax']) $(id).addEventListener('keydown', e => { if (e.key === 'Enter') plot(); });
 
