@@ -78,7 +78,6 @@
       <select id="preset" class="full" style="max-width:190px"></select>
       <span class="grp full"><span class="math">x′</span> =<input id="fIn" class="eqin" type="text" spellcheck="false"></span>
       <span class="grp full"><span class="math">y′</span> =<input id="gIn" class="eqin" type="text" spellcheck="false"></span>
-      <button id="plotBtn" class="primary full">Plot system</button>
       <span class="spacer"></span>
       <button id="hideBtn" title="Hide the controls to give the graphs more room">Hide controls ▲</button>
     </div>
@@ -87,7 +86,7 @@
       <span class="grp win"><span class="math">x</span><input id="xmin" type="number" step="any"> to <input id="xmax" type="number" step="any"></span>
       <span class="grp win"><span class="math">y</span><input id="ymin" type="number" step="any"> to <input id="ymax" type="number" step="any"></span>
       <span class="checks"><label><input type="checkbox" id="cbPos"> <span>Only <i>x</i>, <i>y</i> ≥ 0</span></label></span>
-      <span class="hint">Use x, y, + − * / ^, sin, cos, exp, ln, sqrt, atan, pi; 2xy and x(1 − y) work.</span>
+      <span class="hint">Press Enter to plot. Use x, y, + − * / ^, sin, cos, exp, ln, sqrt, atan, pi; 2xy and x(1 − y) work.</span>
       <span class="err" id="err"></span>
     </div>
     <div class="trow full">
@@ -835,8 +834,24 @@ function loadPreset(i){
 }
 PRESETS.forEach((p, i) => { const o = document.createElement('option'); o.value = i; o.textContent = p.name; $('preset').appendChild(o); });
 $('preset').addEventListener('change', e => loadPreset(+e.target.value));
-$('plotBtn').addEventListener('click', plot);
-$('cbPos').addEventListener('change', () => { if ($('cbPos').checked) plot(); });
+// Turning x, y ≥ 0 off brings back the negative part of the window: the earlier lower bounds
+// if we have them, otherwise a margin of about 15% of the upper bound (rounded).
+const savedMin = {xmin:null, ymin:null};
+$('cbPos').addEventListener('change', () => {
+  if ($('cbPos').checked){
+    for (const id of ['xmin', 'ymin']) savedMin[id] = +$(id).value < 0 ? $(id).value : null;
+  } else {
+    for (const [id, top] of [['xmin', 'xmax'], ['ymin', 'ymax']]){
+      if (+$(id).value !== 0) continue;
+      if (savedMin[id] !== null) $(id).value = savedMin[id];
+      else {
+        const hi = Math.abs(+$(top).value) || 1, step = hi >= 2 ? 0.5 : 0.1;
+        $(id).value = -Math.max(step, Math.round(0.15*hi/step)*step).toFixed(1);
+      }
+    }
+  }
+  plot();
+});
 for (const id of ['fIn', 'gIn']) $(id).addEventListener('input', () => { $('preset').value = PRESETS.length - 1; });
 for (const id of ['fIn', 'gIn', 'xmin', 'xmax', 'ymin', 'ymax']) $(id).addEventListener('keydown', e => { if (e.key === 'Enter') plot(); });
 
