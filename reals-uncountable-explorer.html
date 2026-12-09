@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cantor's Diagonal Argument Explorer</title>
+<style>
+  :root{
+    --bg:#f5f6fa; --panel:#ffffff; --ink:#1c2333; --muted:#687086; --line:#dde1ea;
+    --accent:#2563eb; --accent-soft:#dbe6ff; --diag:#fde7b0; --diag-edge:#f59e0b; --bad:#dc2626;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+  header{padding:16px 24px 8px}
+  h1{margin:0;font-size:1.6rem;font-weight:650}
+  .sub{margin:4px 0 0;color:var(--muted);font-size:1.05rem}
+  .wrap{display:flex;gap:20px;padding:12px 24px 24px;align-items:flex-start}
+  .controls{flex:0 0 300px;background:var(--panel);border-radius:14px;padding:16px 18px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .viz{flex:1 1 auto;min-width:0;background:var(--panel);border-radius:14px;padding:20px 24px;box-shadow:0 1px 3px rgba(0,0,0,.08);overflow-x:auto}
+  .section{margin-bottom:18px}
+  .section h2{font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 8px;font-weight:650}
+  button,select{font:inherit;font-size:.95rem;padding:8px 12px;border-radius:9px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+  button:hover{border-color:var(--accent)}
+  select{width:100%}
+  .row{display:flex;gap:6px;flex-wrap:wrap}
+  .row button{flex:1 1 auto}
+  .slider{display:flex;align-items:center;gap:8px}
+  .slider input[type=range]{flex:1}
+  .slider input[type=number]{width:62px;font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:7px}
+  label.chk{display:flex;align-items:center;gap:8px;margin:6px 0;cursor:pointer}
+  textarea{width:100%;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.95rem;border:1px solid var(--line);border-radius:8px;padding:6px}
+  .rule{font-size:.95rem;line-height:1.45;background:#f3f5fa;border-radius:9px;padding:8px 10px}
+
+  /* table */
+  #table{display:grid;justify-content:start;align-items:stretch;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:1.65rem;row-gap:4px}
+  #table > div{display:flex;align-items:center}
+  .d,.vdots{justify-content:center}
+  .lab{padding-right:14px;white-space:nowrap;font-family:system-ui,sans-serif;font-size:1.3rem;cursor:pointer;border-radius:8px}
+  .lab:hover{color:var(--accent)}
+  .zero{padding-right:2px}
+  .d{width:1.55em;text-align:center;border-radius:6px;border:2px solid transparent;transition:background .25s,border-color .25s}
+  .d.diag{background:var(--diag)}
+  .d.now{border-color:var(--diag-edge)}
+  .d.cmp{border-color:var(--bad);background:#ffe1e1}
+  .ell{color:var(--muted);padding-left:6px}
+  .name{color:var(--muted);font-family:system-ui,sans-serif;font-size:1.1rem;padding-left:18px;white-space:nowrap}
+  .rowhl{background:var(--accent-soft);border-radius:0}
+  .d.cmp{border-radius:6px}
+  .vdots{color:var(--muted);text-align:center}
+  .sep{height:2px;background:var(--ink);margin:10px 0 8px}
+  .xlab{font-weight:700;color:var(--accent)}
+  .xd{color:var(--accent);font-weight:700}
+  .xd.new{animation:pop .45s ease-out}
+  @keyframes pop{0%{transform:scale(1.7);opacity:.2}100%{transform:scale(1);opacity:1}}
+  #msg{margin-top:18px;font-size:1.25rem;min-height:1.6em}
+  #msg .bad{color:var(--bad);font-weight:700}
+  #concl{display:none;margin-top:14px;font-size:1.25rem;line-height:1.5;border-left:4px solid var(--accent);padding:6px 12px;background:#f3f6ff;border-radius:6px}
+  #why{display:none;margin-top:8px}
+  @media (max-width:900px){.wrap{flex-direction:column}.controls{flex:none;width:100%}}
+</style>
+</head>
+<body>
+<header>
+  <h1>[0, 1] Is Not Countable</h1>
+  <p class="sub">Suppose f : ℕ → [0, 1] is onto, so f(1), f(2), f(3), … lists every number in [0, 1].</p>
+</header>
+
+<div class="wrap">
+  <div class="controls">
+    <div class="section">
+      <h2>The list</h2>
+      <select id="src">
+        <option value="famous">Familiar numbers</option>
+        <option value="random">Random decimals</option>
+        <option value="custom">Type your own</option>
+      </select>
+      <div class="row" style="margin-top:6px"><button id="shuffleBtn">New order</button></div>
+      <div id="customBox" style="display:none;margin-top:8px">
+        <textarea id="customText" rows="8">0.5
+0.25
+0.333333333333
+0.123456789
+0.999999999999
+0.1
+0.010101010101
+0.75</textarea>
+        <div class="row" style="margin-top:6px"><button id="applyBtn">Use this list</button></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Rows shown</h2>
+      <div class="slider">
+        <input type="range" id="rowsR" min="4" max="12" step="1" value="8">
+        <input type="number" id="rowsN" min="4" max="12" step="1" value="8">
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Build x</h2>
+      <div class="rule">Digit k of x: look at digit k of f(k).<br>If it is 5, use 4. Otherwise, use 5.</div>
+      <div class="row" style="margin-top:8px">
+        <button id="stepBtn">Step</button>
+        <button id="playBtn">Play</button>
+      </div>
+      <div class="row" style="margin-top:6px">
+        <button id="allBtn">Show all</button>
+        <button id="resetBtn">Reset</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Speed (steps per second)</h2>
+      <div class="slider">
+        <input type="range" id="speedR" min="0.5" max="5" step="0.5" value="1">
+        <input type="number" id="speedN" min="0.5" max="5" step="0.5" value="1">
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Compare x with row</h2>
+      <select id="cmpSel"></select>
+    </div>
+
+    <div class="section" style="margin-bottom:0">
+      <h2>Show</h2>
+      <label class="chk"><input type="checkbox" id="diagChk"> Whole diagonal</label>
+      <label class="chk"><input type="checkbox" id="nameChk"> Names of the numbers</label>
+      <label class="chk"><input type="checkbox" id="whyChk"> Why only 4s and 5s?</label>
+      <div id="why" class="rule">0.4999… and 0.5000… are the same number, so two different decimal strings do not always give different numbers. Since x uses only the digits 4 and 5, its decimal expansion is unique, and differing from f(k) in place k really does mean x ≠ f(k).</div>
+      <label class="chk"><input type="checkbox" id="conclChk"> Conclusion</label>
+    </div>
+  </div>
+
+  <div class="viz">
+    <div id="table"></div>
+    <div id="msg"></div>
+    <div id="concl">x is in [0, 1], but for every k, x differs from f(k) in decimal place k. So x is not on the list, and f is not onto. This contradicts our assumption, so [0, 1] is not countable.</div>
+  </div>
+</div>
+
+<script>
+// Digits after the decimal point (expansion not ending in repeating 9s, except where typed by the user)
+const FAMOUS = [
+  ['π − 3',      '14159265358979323846'],
+  ['1/2',        '50000000000000000000'],
+  ['e − 2',      '71828182845904523536'],
+  ['1/3',        '33333333333333333333'],
+  ['√2 − 1',     '41421356237309504880'],
+  ['1/7',        '14285714285714285714'],
+  ['ln 2',       '69314718055994530941'],
+  ['0.1010010001…','10100100010000100000'],
+  ['φ − 1',      '61803398874989484820'],
+  ['1/4',        '25000000000000000000'],
+  ['γ (Euler)',  '57721566490153286060'],
+  ['2/3',        '66666666666666666666'],
+  ['√3 − 1',     '73205080756887729352'],
+  ['1/11',       '09090909090909090909'],
+  ['1/√2',       '70710678118654752440'],
+];
+
+const state = { src: 'famous', rows: 8, built: 0, playing: false, speed: 1, cmp: 0, showDiag: false, showNames: false, justBuilt: 0 };
+let list = [];      // [{name, digits}]
+let pool = [];      // full source for current mode
+let timer = null;
+
+function shuffle(a){ for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function randDigits(n){ let s = ''; for (let i = 0; i < n; i++) s += Math.floor(Math.random() * 10); return s; }
+
+function loadSource(reorder){
+  if (state.src === 'famous'){
+    pool = FAMOUS.map(([name, digits]) => ({ name, digits }));
+    if (reorder) shuffle(pool);
+  } else if (state.src === 'random'){
+    pool = Array.from({ length: 12 }, () => ({ name: '', digits: randDigits(20) }));
+  } else {
+    pool = parseCustom();
+  }
+  rebuild();
+}
+
+function parseCustom(){
+  const lines = document.getElementById('customText').value.split('\n').map(s => s.trim()).filter(s => s.length);
+  const out = [];
+  for (const L of lines){
+    let t = L.replace(/^0?\./, '');
+    if (L === '1' || /^1\.0*$/.test(L)) t = '99999999999999999999';  // 1 = 0.999…
+    t = t.replace(/[^0-9]/g, '');
+    out.push({ name: L, digits: (t + '0'.repeat(20)).slice(0, 20) });
+  }
+  return out.length ? out : [{ name: '0', digits: '0'.repeat(20) }];
+}
+
+function rebuild(){
+  stop();
+  const n = Math.min(state.rows, pool.length);
+  list = pool.slice(0, n);
+  state.built = 0; state.justBuilt = 0;
+  if (state.cmp > list.length) state.cmp = 0;
+  fillCmp();
+  render();
+}
+
+function xDigit(k){ const d = +list[k - 1].digits[k - 1]; return d === 5 ? 4 : 5; }
+
+function render(){
+  const R = list.length, D = R + 2;  // digit columns shown
+  const t = document.getElementById('table');
+  t.style.gridTemplateColumns = `auto auto repeat(${D}, auto) auto ${state.showNames ? 'auto' : ''}`;
+  const cols = D + 3 + (state.showNames ? 1 : 0);
+  let h = '';
+
+  list.forEach((row, i) => {
+    const k = i + 1, hl = state.cmp === k ? ' rowhl' : '';
+    h += `<div class="lab${hl}" data-k="${k}">f(${k}) =</div><div class="zero${hl}">0.</div>`;
+    for (let j = 1; j <= D; j++){
+      let cls = 'd' + hl;
+      if (j === k && (state.showDiag || k <= state.built)) cls += ' diag';
+      if (j === k && k === state.justBuilt) cls += ' now';
+      if (j === k && state.cmp === k && state.built >= k) cls += ' cmp';
+      h += `<div class="${cls}">${row.digits[j - 1]}</div>`;
+    }
+    h += `<div class="ell${hl}">…</div>`;
+    if (state.showNames) h += `<div class="name${hl}">${row.name}</div>`;
+  });
+
+  // vertical dots row
+  h += `<div class="vdots">⋮</div><div></div>`;
+  for (let j = 1; j <= D; j++) h += `<div class="vdots">${j === R + 1 ? '⋱' : ''}</div>`;
+  h += `<div></div>${state.showNames ? '<div></div>' : ''}`;
+
+  h += `<div class="sep" style="grid-column:1 / span ${cols}"></div>`;
+
+  // x row
+  h += `<div class="lab xlab">x =</div><div class="zero xd">0.</div>`;
+  for (let j = 1; j <= D; j++){
+    let content = '', cls = 'd xd';
+    if (j <= state.built){ content = xDigit(j); if (j === state.justBuilt) cls += ' new'; }
+    else if (j <= R) content = '<span style="color:#c5cad6">_</span>';
+    if (j === state.cmp && j <= state.built) cls += ' cmp';
+    h += `<div class="${cls}">${content}</div>`;
+  }
+  h += `<div class="ell">…</div>${state.showNames ? '<div></div>' : ''}`;
+
+  t.innerHTML = h;
+  t.querySelectorAll('.lab[data-k]').forEach(el => {
+    el.onclick = () => { const k = +el.dataset.k; state.cmp = state.cmp === k ? 0 : k; document.getElementById('cmpSel').value = state.cmp; render(); };
+  });
+  renderMsg();
+}
+
+function renderMsg(){
+  const m = document.getElementById('msg');
+  const k = state.cmp;
+  if (!k){ m.innerHTML = '&nbsp;'; return; }
+  if (state.built < k){ m.innerHTML = `Digit ${k} of x has not been built yet.`; return; }
+  const a = list[k - 1].digits[k - 1], b = xDigit(k);
+  m.innerHTML = `Decimal place ${k}: &nbsp;f(${k}) has <b>${a}</b>, &nbsp;x has <b>${b}</b>. &nbsp;<span class="bad">x ≠ f(${k})</span>`;
+}
+
+function fillCmp(){
+  const sel = document.getElementById('cmpSel');
+  sel.innerHTML = '<option value="0">None</option>' + list.map((_, i) => `<option value="${i + 1}">f(${i + 1})</option>`).join('');
+  sel.value = state.cmp;
+}
+
+// ---------- stepping ----------
+function step(){
+  if (state.built >= list.length){ stop(); return false; }
+  state.built++; state.justBuilt = state.built;
+  render();
+  if (state.built >= list.length) stop();
+  return true;
+}
+function play(){
+  if (state.built >= list.length){ state.built = 0; state.justBuilt = 0; }
+  state.playing = true;
+  document.getElementById('playBtn').textContent = 'Pause';
+  const tick = () => { if (!state.playing) return; if (step()) timer = setTimeout(tick, 1000 / state.speed); };
+  tick();
+}
+function stop(){ state.playing = false; clearTimeout(timer); document.getElementById('playBtn').textContent = 'Play'; }
+
+document.getElementById('stepBtn').onclick = () => { stop(); step(); };
+document.getElementById('playBtn').onclick = () => state.playing ? stop() : play();
+document.getElementById('allBtn').onclick = () => { stop(); state.built = list.length; state.justBuilt = 0; render(); };
+document.getElementById('resetBtn').onclick = () => { stop(); state.built = 0; state.justBuilt = 0; render(); };
+
+document.getElementById('src').onchange = e => {
+  state.src = e.target.value;
+  document.getElementById('customBox').style.display = state.src === 'custom' ? 'block' : 'none';
+  document.getElementById('shuffleBtn').style.display = state.src === 'custom' ? 'none' : '';
+  loadSource(false);
+};
+document.getElementById('shuffleBtn').onclick = () => loadSource(true);
+document.getElementById('applyBtn').onclick = () => loadSource(false);
+document.getElementById('cmpSel').onchange = e => { state.cmp = +e.target.value; render(); };
+document.getElementById('diagChk').onchange = e => { state.showDiag = e.target.checked; render(); };
+document.getElementById('nameChk').onchange = e => { state.showNames = e.target.checked; render(); };
+document.getElementById('whyChk').onchange = e => { document.getElementById('why').style.display = e.target.checked ? 'block' : 'none'; };
+document.getElementById('conclChk').onchange = e => { document.getElementById('concl').style.display = e.target.checked ? 'block' : 'none'; };
+
+function link(rangeId, numId, onChange){
+  const r = document.getElementById(rangeId), n = document.getElementById(numId);
+  r.oninput = () => { n.value = r.value; onChange(+r.value); };
+  n.onchange = () => {
+    let v = Math.min(+n.max, Math.max(+n.min, +n.value || +n.min));
+    if (n.step === '1') v = Math.round(v);
+    n.value = v; r.value = v; onChange(v);
+  };
+}
+link('speedR', 'speedN', v => { state.speed = v; });
+link('rowsR', 'rowsN', v => { state.rows = v; rebuild(); });
+
+loadSource(false);
+</script>
+</body>
+</html>
