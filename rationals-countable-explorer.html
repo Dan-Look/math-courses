@@ -86,7 +86,7 @@
     <div class="section">
       <h2>Path</h2>
       <label class="chk"><input type="radio" name="order" value="zigzag" checked> Zigzag (Cantor)</label>
-      <label class="chk"><input type="radio" name="order" value="same"> Every diagonal top-right to bottom-left</label>
+      <label class="chk"><input type="radio" name="order" value="same"> Every diagonal from the n-axis to the m-axis</label>
     </div>
 
     <div class="section" style="margin-bottom:0">
@@ -144,7 +144,7 @@ function labelOf(pt){
 let W = 700;
 function resize(){
   const box = cv.parentElement.getBoundingClientRect();
-  W = Math.max(360, Math.min(820, box.width - 24));
+  W = Math.max(360, Math.min(900, box.width - 24, window.innerHeight - 120));
   const dpr = window.devicePixelRatio || 1;
   cv.width = W * dpr; cv.height = W * dpr;
   cv.style.width = W + 'px'; cv.style.height = W + 'px';
@@ -163,46 +163,72 @@ function roundRect(x, y, w, h, r){
 
 function draw(){
   const N = state.N;
-  const padL = 78, padT = 74, padR = 34, padB = 34;
-  const s = (W - padL - padR) / N;
-  const X = n => padL + (n - 0.5) * s;
-  const Y = m => padT + (m - 0.5) * s;
+  const padL = 70, padB = 64, padT = 20, padR = 20;
+  const s = (W - padL - padR) / (N + 1);           // one lattice unit in pixels; axes run 0 to N + 1
+  const X = n => padL + n * s;                       // first-quadrant coordinates
+  const Y = m => W - padB - m * s;
   const css = getComputedStyle(document.documentElement);
   const C = k => css.getPropertyValue(k).trim();
 
   ctx.clearRect(0, 0, W, W);
 
-  // axis labels
-  const axFont = Math.max(13, Math.min(20, s * 0.26));
-  ctx.fillStyle = C('--muted'); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  // light grid
+  ctx.strokeStyle = '#eef0f5'; ctx.lineWidth = 1;
+  for (let k = 1; k <= N; k++){
+    ctx.beginPath(); ctx.moveTo(X(k), Y(0)); ctx.lineTo(X(k), Y(N + 0.9)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(X(0), Y(k)); ctx.lineTo(X(N + 0.9), Y(k)); ctx.stroke();
+  }
+
+  // axes with arrows
+  ctx.strokeStyle = C('--ink'); ctx.fillStyle = C('--ink'); ctx.lineWidth = 2;
+  const ah = 10;
+  ctx.beginPath(); ctx.moveTo(X(0), Y(0)); ctx.lineTo(X(N + 1) - 2, Y(0)); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(X(N + 1), Y(0)); ctx.lineTo(X(N + 1) - ah, Y(0) - ah / 2); ctx.lineTo(X(N + 1) - ah, Y(0) + ah / 2); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(X(0), Y(0)); ctx.lineTo(X(0), Y(N + 1) + 2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(X(0), Y(N + 1)); ctx.lineTo(X(0) - ah / 2, Y(N + 1) + ah); ctx.lineTo(X(0) + ah / 2, Y(N + 1) + ah); ctx.fill();
+
+  // ticks and tick labels
+  const axFont = Math.max(13, Math.min(20, s * 0.24));
   ctx.font = `${axFont}px system-ui, sans-serif`;
-  for (let n = 1; n <= N; n++) ctx.fillText(String(n), X(n), padT - 16);
-  for (let m = 1; m <= N; m++) ctx.fillText(String(m), padL - 22, Y(m));
-  ctx.font = `600 ${axFont}px system-ui, sans-serif`;
-  ctx.fillStyle = C('--ink');
-  ctx.fillText('numerator n', padL + N * s / 2, padT - 46);
-  ctx.save(); ctx.translate(padL - 52, padT + N * s / 2); ctx.rotate(-Math.PI / 2);
-  ctx.fillText('denominator m', 0, 0); ctx.restore();
+  ctx.fillStyle = C('--muted'); ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  ctx.lineWidth = 1.5; ctx.strokeStyle = C('--ink');
+  for (let k = 1; k <= N; k++){
+    ctx.beginPath(); ctx.moveTo(X(k), Y(0) - 5); ctx.lineTo(X(k), Y(0) + 5); ctx.stroke();
+    ctx.fillText(String(k), X(k), Y(0) + 9);
+    ctx.beginPath(); ctx.moveTo(X(0) - 5, Y(k)); ctx.lineTo(X(0) + 5, Y(k)); ctx.stroke();
+  }
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  for (let k = 1; k <= N; k++) ctx.fillText(String(k), X(0) - 10, Y(k));
+  ctx.fillText('0', X(0) - 8, Y(0) + 12);
+
+  // axis titles
+  ctx.font = `600 ${axFont}px system-ui, sans-serif`; ctx.fillStyle = C('--ink');
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  ctx.fillText('numerator n', X((N + 1) / 2), Y(0) + 34);
+  ctx.save(); ctx.translate(X(0) - 46, Y((N + 1) / 2)); ctx.rotate(-Math.PI / 2);
+  ctx.textBaseline = 'middle'; ctx.fillText('denominator m', 0, 0); ctx.restore();
+
+  const seq = numbered();
+  const boxW = s * 0.3, boxH = s * 0.42;
+  const offX = s * 0.2, offY = s * 0.24;         // label sits up and to the right of its lattice point
+  const fracFont = Math.max(11, Math.min(24, s * 0.175));
+  const dotR = Math.max(3.5, s * 0.055);
 
   // continuation dots
   ctx.fillStyle = C('--muted'); ctx.font = `${axFont}px system-ui, sans-serif`;
-  for (let m = 1; m <= N; m++) ctx.fillText('⋯', padL + N * s + 14, Y(m));
-  for (let n = 1; n <= N; n++) ctx.fillText('⋮', X(n), padT + N * s + 14);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (let m = 1; m <= N; m++) ctx.fillText('⋯', X(N + 0.78), Y(m));
+  for (let n = 1; n <= N; n++) ctx.fillText('⋮', X(n), Y(N + 0.8));
 
-  const seq = numbered();
-  const fracFont = Math.max(11, Math.min(26, s * 0.25));
-  const bw = s * 0.6, bh = s * 0.7;
-
-  // path
+  // path between lattice points
   ctx.strokeStyle = C('--accent'); ctx.fillStyle = C('--accent');
-  ctx.lineWidth = Math.max(2, s * 0.04); ctx.lineCap = 'round';
+  ctx.lineWidth = Math.max(2, s * 0.035); ctx.lineCap = 'round';
   for (let i = 1; i < seq.length; i++){
     const a = seq[i - 1], b = seq[i];
     const x1 = X(a.n), y1 = Y(a.m), x2 = X(b.n), y2 = Y(b.m);
     ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-    // arrowhead just past the box edge of the target
     const ang = Math.atan2(y2 - y1, x2 - x1), len = Math.hypot(x2 - x1, y2 - y1);
-    const back = Math.min(len * 0.5, s * 0.5);
+    const back = Math.min(len * 0.5, s * 0.45);
     const ax = x2 - Math.cos(ang) * back, ay = y2 - Math.sin(ang) * back;
     const h = Math.max(8, s * 0.13);
     ctx.beginPath();
@@ -212,59 +238,65 @@ function draw(){
     ctx.closePath(); ctx.fill();
   }
 
-  // fraction boxes
   const revealed = new Set(full.slice(0, state.p).map(pt => pt.n + ',' + pt.m));
-  const repSet = new Set(full.filter(pt => pt.rep).map(pt => pt.n + ',' + pt.m));
   const last = seq.length ? seq[seq.length - 1] : null;
 
+  // lattice points and fraction labels
   for (let m = 1; m <= N; m++){
     for (let n = 1; n <= N; n++){
       const g = gcd(n, m);
       const pt = { n, m, rep: g > 1, rn: n / g, rm: m / g };
       const inTri = n + m <= N + 1;
       const [a, b] = labelOf(pt);
-      const x = X(n), y = Y(m);
-      let fill = '#fff', stroke = C('--line'), text = C('--ink'), alpha = inTri ? 1 : 0.32, strike = false;
+      const px = X(n), py = Y(m);
+      const bx = px + offX, by = py - offY;     // label center
+      let fill = '#fff', stroke = C('--line'), text = C('--ink'), dot = C('--ink'), strike = false;
+      const alpha = inTri ? 1 : 0.32;
 
-      if (pt.rep && state.stage === 3){ stroke = C('--rep'); text = C('--rep'); fill = '#fff1f1'; }
-      if (pt.rep && state.stage === 4){ stroke = '#cfd3dc'; text = '#a3a9b7'; fill = '#f1f2f5'; strike = true; }
-      if (inTri && revealed.has(n + ',' + m) && !(state.stage === 4 && pt.rep)){
-        if (!(pt.rep && state.stage === 3)){ stroke = C('--accent'); fill = C('--accent-soft'); }
-      }
+      if (pt.rep && state.stage === 3){ stroke = C('--rep'); text = C('--rep'); fill = '#fff1f1'; dot = C('--rep'); }
+      if (pt.rep && state.stage === 4){ stroke = '#cfd3dc'; text = '#a3a9b7'; fill = '#f1f2f5'; dot = '#b6bbc6'; strike = true; }
+      if (inTri && revealed.has(n + ',' + m) && !pt.rep){ stroke = C('--accent'); fill = C('--accent-soft'); dot = C('--accent'); }
+      if (inTri && revealed.has(n + ',' + m) && pt.rep && state.stage < 3){ stroke = C('--accent'); fill = C('--accent-soft'); dot = C('--accent'); }
 
       ctx.globalAlpha = alpha;
-      roundRect(x - bw / 2, y - bh / 2, bw, bh, Math.min(8, s * 0.1));
-      ctx.fillStyle = fill; ctx.fill();
-      ctx.lineWidth = 1.6; ctx.strokeStyle = stroke; ctx.stroke();
+
+      // lattice point
+      ctx.beginPath(); ctx.arc(px, py, dotR, 0, 2 * Math.PI); ctx.fillStyle = dot; ctx.fill();
 
       if (last && last.n === n && last.m === m){
-        roundRect(x - bw / 2 - 4, y - bh / 2 - 4, bw + 8, bh + 8, Math.min(10, s * 0.12));
+        ctx.beginPath(); ctx.arc(px, py, dotR + 6, 0, 2 * Math.PI);
         ctx.lineWidth = 3; ctx.strokeStyle = C('--cur'); ctx.stroke();
       }
+
+      // label box
+      roundRect(bx - boxW / 2, by - boxH / 2, boxW, boxH, Math.min(7, s * 0.08));
+      ctx.fillStyle = fill; ctx.fill();
+      ctx.lineWidth = (last && last.n === n && last.m === m) ? 3 : 1.5;
+      ctx.strokeStyle = (last && last.n === n && last.m === m) ? C('--cur') : stroke; ctx.stroke();
 
       ctx.fillStyle = text; ctx.strokeStyle = text;
       ctx.font = `600 ${fracFont}px system-ui, sans-serif`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      const off = bh * 0.22;
-      ctx.fillText(String(a), x, y - off);
-      ctx.fillText(String(b), x, y + off);
-      const barW = Math.max(ctx.measureText(String(a)).width, ctx.measureText(String(b)).width) + 6;
-      ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.moveTo(x - barW / 2, y); ctx.lineTo(x + barW / 2, y); ctx.stroke();
+      const off = boxH * 0.23;
+      ctx.fillText(String(a), bx, by - off);
+      ctx.fillText(String(b), bx, by + off);
+      const barW = Math.max(ctx.measureText(String(a)).width, ctx.measureText(String(b)).width) + 4;
+      ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.moveTo(bx - barW / 2, by); ctx.lineTo(bx + barW / 2, by); ctx.stroke();
 
       if (strike){
         ctx.strokeStyle = '#b6bbc6'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(x - bw / 2 + 3, y + bh / 2 - 3); ctx.lineTo(x + bw / 2 - 3, y - bh / 2 + 3); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(bx - boxW / 2 + 3, by + boxH / 2 - 3); ctx.lineTo(bx + boxW / 2 - 3, by - boxH / 2 + 3); ctx.stroke();
       }
       ctx.globalAlpha = 1;
     }
   }
 
-  // number badges
-  const r = Math.max(9, Math.min(15, s * 0.15));
+  // number badges, below and to the left of each lattice point
+  const r = Math.max(9, Math.min(15, s * 0.12));
   seq.forEach((pt, i) => {
     const k = i + 1;
-    const bx = X(pt.n) - bw / 2 - r * 0.35, by = Y(pt.m) - bh / 2 - r * 0.2;
+    const bx = X(pt.n) - s * 0.19, by = Y(pt.m) + s * 0.19;
     const isRep3 = pt.rep && state.stage === 3;
     ctx.beginPath(); ctx.arc(bx, by, r, 0, 2 * Math.PI);
     ctx.fillStyle = isRep3 ? C('--rep') : C('--accent'); ctx.fill();
