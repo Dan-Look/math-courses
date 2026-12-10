@@ -11,94 +11,69 @@
   }
   *{box-sizing:border-box}
   body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink)}
-  header{padding:16px 24px 8px}
+  header{padding:12px 24px 4px}
   h1{margin:0;font-size:1.6rem;font-weight:650}
-  .wrap{display:flex;gap:20px;padding:12px 24px 24px;align-items:flex-start}
-  .controls{flex:0 0 290px;background:var(--panel);border-radius:14px;padding:16px 18px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
-  .viz{flex:1 1 auto;min-width:0;background:var(--panel);border-radius:14px;padding:12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
-  .section{margin-bottom:18px}
+  .wrap{padding:6px 24px 16px}
+  .viz{display:flex;gap:18px;align-items:flex-start;background:var(--panel);border-radius:14px;padding:12px 16px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .canvasWrap{flex:1 1 auto;min-width:0}
+  .side{flex:0 0 250px;padding-top:6px}
+  .section{margin-bottom:16px}
   .section h2{font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 8px;font-weight:650}
   .stages{display:flex;flex-direction:column;gap:6px}
   .stages button{text-align:left}
-  button{font:inherit;font-size:.95rem;padding:8px 12px;border-radius:9px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+  button{font:inherit;font-size:.95rem;padding:7px 11px;border-radius:9px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
   button:hover{border-color:var(--accent)}
   button.on{background:var(--accent);border-color:var(--accent);color:#fff}
   .row{display:flex;gap:6px;flex-wrap:wrap}
   .row button{flex:1 1 auto}
-  .slider{display:flex;align-items:center;gap:8px}
-  .slider input[type=range]{flex:1}
-  .slider input[type=number]{width:62px;font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:7px}
-  label.chk{display:flex;align-items:center;gap:8px;margin:6px 0;cursor:pointer}
-  .readout{font-size:1.25rem;min-height:1.6em;padding:4px 8px 8px;color:var(--ink)}
+  .readout{font-size:1.5rem;min-height:1.6em;margin-bottom:10px;color:var(--ink)}
   .readout b{color:var(--accent)}
-  canvas{display:block;width:100%;height:auto}
-  #list{display:none;border-top:1px solid var(--line);margin-top:6px;padding:10px 6px 4px;font-size:1.05rem;line-height:2}
-  .chip{display:inline-block;margin:0 10px 0 0;white-space:nowrap}
+  canvas{display:block}
+  #list{font-size:1.05rem;line-height:1.85}
+  .chip{display:inline-block;margin:0 12px 0 0;white-space:nowrap}
   .chip .k{color:var(--accent);font-weight:650}
   .chip.rep{color:var(--rep);text-decoration:line-through}
   .chip.rep .k{color:var(--rep)}
-  @media (max-width:900px){.wrap{flex-direction:column}.controls{flex:none;width:100%}}
+  @media (max-width:900px){.viz{flex-direction:column}.side{flex:none;width:100%}}
 </style>
 </head>
 <body>
 <header><h1>The Positive Rationals Are Countable</h1></header>
 
 <div class="wrap">
-  <div class="controls">
-    <div class="section">
-      <h2>Stage</h2>
-      <div class="stages">
-        <button data-stage="1" class="on">1. Fractions n/m</button>
-        <button data-stage="2">2. Lowest terms</button>
-        <button data-stage="3">3. Mark repeats</button>
-        <button data-stage="4">4. Skip repeats &amp; renumber</button>
-      </div>
-    </div>
-
-    <div class="section">
-      <h2>Numbering</h2>
-      <div class="row">
-        <button id="stepBtn">Step</button>
-        <button id="playBtn">Play</button>
-      </div>
-      <div class="row" style="margin-top:6px">
-        <button id="allBtn">Show all</button>
-        <button id="resetBtn">Reset</button>
-      </div>
-    </div>
-
-    <div class="section">
-      <h2>Speed (steps per second)</h2>
-      <div class="slider">
-        <input type="range" id="speedR" min="0.5" max="10" step="0.5" value="2">
-        <input type="number" id="speedN" min="0.5" max="10" step="0.5" value="2">
-      </div>
-    </div>
-
-    <div class="section">
-      <h2>Grid size</h2>
-      <div class="slider">
-        <input type="range" id="sizeR" min="3" max="12" step="1" value="7">
-        <input type="number" id="sizeN" min="3" max="12" step="1" value="7">
-      </div>
-    </div>
-
-    <div class="section">
-      <h2>Path</h2>
-      <label class="chk"><input type="radio" name="order" value="zigzag" checked> Zigzag (Cantor)</label>
-      <label class="chk"><input type="radio" name="order" value="same"> Every diagonal from the n-axis to the m-axis</label>
-    </div>
-
-    <div class="section" style="margin-bottom:0">
-      <h2>Show</h2>
-      <label class="chk"><input type="checkbox" id="listChk"> The list f(1), f(2), f(3), …</label>
-    </div>
-  </div>
-
   <div class="viz">
-    <div class="readout" id="readout"></div>
-    <canvas id="cv"></canvas>
-    <div id="list"></div>
+    <div class="canvasWrap"><canvas id="cv"></canvas></div>
+
+    <div class="side">
+      <div class="readout" id="readout"></div>
+
+      <div class="section">
+        <h2>Stage</h2>
+        <div class="stages">
+          <button data-stage="1" class="on">1. Fractions n/m</button>
+          <button data-stage="2">2. Lowest terms</button>
+          <button data-stage="3">3. Mark repeats</button>
+          <button data-stage="4">4. Skip repeats &amp; renumber</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <h2>Numbering</h2>
+        <div class="row">
+          <button id="stepBtn">Step</button>
+          <button id="playBtn">Play</button>
+        </div>
+        <div class="row" style="margin-top:6px">
+          <button id="allBtn">Show all</button>
+          <button id="resetBtn">Reset</button>
+        </div>
+      </div>
+
+      <div class="section" style="margin-bottom:0">
+        <h2>The list</h2>
+        <div id="list"></div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -106,7 +81,7 @@
 const cv = document.getElementById('cv');
 const ctx = cv.getContext('2d');
 
-const state = { N: 7, order: 'zigzag', stage: 1, p: 0, playing: false, speed: 2, showList: false };
+const state = { N: 7, order: 'zigzag', stage: 1, p: 0, playing: false, speed: 2 };   // 7×7 grid, zigzag path, 2 steps per second
 let full = [];   // full diagonal order of lattice points in the triangle n + m <= N + 1
 let timer = null;
 
@@ -146,11 +121,11 @@ const PAD = { L: 70, B: 60, T: 14, R: 14 };
 function resize(){
   const box = cv.parentElement.getBoundingClientRect();
   const top = cv.getBoundingClientRect().top + window.scrollY;
-  H = Math.max(380, window.innerHeight - top - 22);
-  // use the panel's width, but keep cells from getting more than 1.6 times wider than tall
+  H = Math.max(380, window.innerHeight - top - 34);
+  // use the panel's width, but keep cells from getting more than 2.2 times wider than tall
   const sy = (H - PAD.T - PAD.B) / (state.N + 0.9);
-  const maxW = PAD.L + PAD.R + 1.6 * sy * (state.N + 1);
-  W = Math.max(380, Math.min(box.width - 24, maxW));
+  const maxW = PAD.L + PAD.R + 2.2 * sy * (state.N + 1);
+  W = Math.max(380, Math.min(box.width, maxW));
   const dpr = window.devicePixelRatio || 1;
   cv.width = W * dpr; cv.height = H * dpr;
   cv.style.width = W + 'px'; cv.style.height = H + 'px';
@@ -216,8 +191,8 @@ function draw(){
   ctx.textBaseline = 'middle'; ctx.fillText('denominator m', 0, 0); ctx.restore();
 
   const seq = numbered();
-  const boxH = sy * 0.5, boxW = Math.min(sx * 0.42, boxH * 0.78);
-  const offX = sx * 0.05 + boxW / 2, offY = sy * 0.04 + boxH / 2;   // label sits up and to the right of its lattice point
+  const boxH = sy * 0.56, boxW = Math.min(sx * 0.42, boxH * 0.78);
+  const offX = sx * 0.05 + boxW / 2, offY = sy * 0.03 + boxH / 2;   // label sits up and to the right of its lattice point
   const fracFont = Math.max(11, Math.min(34, boxH * 0.37));
   const dotR = Math.max(3.5, s * 0.055);
 
@@ -329,8 +304,6 @@ function updateReadout(seq){
 
 function updateList(){
   const box = document.getElementById('list');
-  box.style.display = state.showList ? 'block' : 'none';
-  if (!state.showList) return;
   const seq = numbered();
   if (!seq.length){ box.innerHTML = '&nbsp;'; return; }
   box.innerHTML = seq.map((pt, i) => {
@@ -374,23 +347,6 @@ document.querySelectorAll('.stages button').forEach(btn => {
     draw();
   };
 });
-
-function link(rangeId, numId, onChange){
-  const r = document.getElementById(rangeId), n = document.getElementById(numId);
-  r.oninput = () => { n.value = r.value; onChange(+r.value); };
-  n.onchange = () => {
-    let v = Math.min(+n.max, Math.max(+n.min, +n.value || +n.min));
-    if (n.step === '1') v = Math.round(v);
-    n.value = v; r.value = v; onChange(v);
-  };
-}
-link('speedR', 'speedN', v => { state.speed = v; });
-link('sizeR', 'sizeN', v => { stop(); state.N = v; state.p = 0; buildOrder(); resize(); });
-
-document.querySelectorAll('input[name=order]').forEach(rb => {
-  rb.onchange = () => { stop(); state.order = rb.value; state.p = 0; buildOrder(); draw(); };
-});
-document.getElementById('listChk').onchange = e => { state.showList = e.target.checked; updateList(); };
 
 window.addEventListener('resize', resize);
 buildOrder();
