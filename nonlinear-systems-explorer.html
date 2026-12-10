@@ -36,7 +36,7 @@
   .summary{display:none;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:15px}
   .toolbar.collapsed .full{display:none}
   .toolbar.collapsed .summary{display:inline}
-  .toolbar.local-mode .planeonly{display:none}   /* phase-plane controls hidden in Local comparison */
+  .toolbar.local-mode .planeonly{display:none}   /* phase-plane controls hidden in the comparison view */
   .seg{display:flex;border:1px solid #d1d5db;border-radius:8px;overflow:hidden}
   .seg button{border:0;border-radius:0;border-right:1px solid #d1d5db;padding:6px 14px}
   .seg button:last-child{border-right:0}
@@ -57,13 +57,13 @@
   .localgrid{display:flex;flex-direction:column;gap:6px}
   .pair{display:flex;gap:12px}
   .side{min-width:0}
-  #figNl, #zoomRow{display:none}
+  #figLin{display:none}   /* the linearization appears only in the comparison view */
+  #zoomRow{display:grid}
   /* local comparison view: no phase plane, both local pictures side by side */
   .stage.mode-local .mainwrap{display:none}
   .stage.mode-local .localgrid{flex-direction:row;gap:18px;align-items:flex-start}
   .stage.mode-local .side{width:280px;flex:0 0 280px}
-  .stage.mode-local #figNl{display:block}
-  .stage.mode-local #zoomRow{display:grid}
+  .stage.mode-local #figLin{display:block}
   .pair figure{margin:0;flex:1}
   .pair canvas{border-radius:8px;margin:0 auto}
   figcaption{font-size:15px;color:var(--muted);text-align:center;margin-top:4px}
@@ -98,7 +98,7 @@
       <span class="summary" id="summary"></span>
       <span class="spacer"></span>
       <button id="hideBtn" title="Hide the toolbar to give the graphs more room">Hide toolbar ▲</button>
-      <div class="seg" role="group" aria-label="View"><button id="viewPlane" class="on">Phase plane</button><button id="viewLocal">Local comparison</button></div>
+      <div class="seg" role="group" aria-label="View"><button id="viewPlane" class="on">Phase plane</button><button id="viewLocal">Linearization vs. actual</button></div>
     </div>
     <div class="trow full">
       <span class="tag">Window</span>
@@ -137,7 +137,7 @@
       <div class="localgrid">
         <div class="pair">
           <figure id="figLin"><canvas id="lin"></canvas><figcaption>Linearization</figcaption></figure>
-          <figure id="figNl"><canvas id="nl"></canvas><figcaption>Nonlinear system, zoomed</figcaption></figure>
+          <figure id="figNl"><canvas id="nl"></canvas><figcaption>Actual system, zoomed</figcaption></figure>
         </div>
         <div class="side">
           <div class="zoom" id="zoomRow">
@@ -733,7 +733,7 @@ function zoomRadius(){
   const w = S.W ? S.W.xmax - S.W.xmin : 4;
   return w*0.005*Math.pow(50, +$('zoomR').value/100);
 }
-function drawLocalPanel(ctx, V, F, stops, c, cls, ox, oy){
+function drawLocalPanel(ctx, V, F, stops, c, cls, ox, oy, forwardOnly){
   const s = localSize;
   ctx.clearRect(0, 0, s, s);
   ctx.strokeStyle = COL.grid; ctx.lineWidth = 1.2;
@@ -757,7 +757,14 @@ function drawLocalPanel(ctx, V, F, stops, c, cls, ox, oy){
     seeds.push([rad*Math.cos(a), rad*Math.sin(a)]);
   }
   const occ = new Set();
-  for (const [u, v] of seeds) drawPath(ctx, V, trajectoryThrough(F, c.x + u, c.y + v, V, stops, 3000, occ), COL.traj, 1.4, 80, 8);
+  // forwardOnly: traced backward, a slow spiral creeps toward the equilibrium and piles up into
+  // a dense ring that looks like a limit cycle but is not one, so draw forward in time only.
+  for (const [u, v] of seeds){
+    let pts;
+    if (forwardOnly){ pts = integrate(F, c.x + u, c.y + v, 1, V, stops, 3000, occ); markOcc(occ, pts, V); }
+    else pts = trajectoryThrough(F, c.x + u, c.y + v, V, stops, 3000, occ);
+    drawPath(ctx, V, pts, COL.traj, 1.4, 80, 8);
+  }
   for (const sp of separatrices(F, c, cls, V, stops)) drawPath(ctx, V, sp.pts, COL.sep, 2.4, 90, 10);
   ctx.restore();
   eqDot(ctx, V.X(c.x), V.Y(c.y), cls, 6.5);
@@ -800,19 +807,20 @@ function drawLocal(){
   }
   const e = S.sel, cls = e.cls, r = zoomRadius();
   const [a, b, c, d] = cls.J;
-  if (cls.key !== 'undef'){
+  if (cls.key !== 'undef' && viewMode === 'local'){
     const VL = makeView({xmin:-r, xmax:r, ymin:-r, ymax:r}, 0, 0, s, s);
     drawLocalPanel(linCtx, VL, (u, v) => [a*u + b*v, c*u + d*v], [[0, 0]], {x:0, y:0}, cls, e.x, e.y);
   } else linCtx.clearRect(0, 0, s, s);
   const VN = makeView({xmin:e.x - r, xmax:e.x + r, ymin:e.y - r, ymax:e.y + r}, 0, 0, s, s);
-  if (viewMode === 'local') drawLocalPanel(nlCtx, VN, S.F, S.eqs.map(q => [q.x, q.y]), e, cls, 0, 0);
+  // forward time only where the linearization cannot decide the type (slow spirals); full curves otherwise
+  drawLocalPanel(nlCtx, VN, S.F, S.eqs.map(q => [q.x, q.y]), e, cls, 0, 0, cls.rel !== 'ok');
 
   const badge = {ok:['b-ok','Reliable'], partial:['b-partial','Stability reliable, type not'], no:['b-no','Not determined by linearization']}[cls.rel];
   $('cls').innerHTML =
     `<div class="cls-label">Linearization type</div>
      <div class="cls-name" style="color:${COL[cls.kind]}">${cls.name}</div>
      <div><b>Eigenvalues:</b> ${cls.eig}</div>` +
-    // reliability details only in the Local comparison view, to keep the Phase plane view compact
+    // reliability details only in the comparison view, to keep the Phase plane view compact
     (viewMode !== 'local' ? '' :
      `<span class="badge ${badge[0]}">${badge[1]}</span>
      <p>${cls.text}</p>` +
@@ -854,8 +862,8 @@ function layout(){
     const h = Math.max(360, wide ? Math.min(room - 48, Math.round(w*0.95)) : Math.round(w*0.8));
     mainCtx = setupCanvas($('main'), w, h);
     MV = S.W ? makeView(S.W, 64, 14, w - 64 - 16, h - 14 - 52) : null;
-    // linearization only: as large as fits above the classification
-    localSize = Math.max(240, Math.min(lw, wide ? room - 125 : lw));
+    // zoomed actual system only: as large as fits above the zoom control and classification
+    localSize = Math.max(240, Math.min(lw, wide ? room - 250 : lw));
   } else {
     // both local pictures side by side, beside a 280-px column for zoom and classification
     const pw = lw - 280 - 18;
