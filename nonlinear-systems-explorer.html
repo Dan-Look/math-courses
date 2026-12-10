@@ -36,6 +36,7 @@
   .summary{display:none;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:15px}
   .toolbar.collapsed .full{display:none}
   .toolbar.collapsed .summary{display:inline}
+  .toolbar.local-mode .planeonly{display:none}   /* phase-plane controls hidden in Local comparison */
   .seg{display:flex;border:1px solid #d1d5db;border-radius:8px;overflow:hidden}
   .seg button{border:0;border-radius:0;border-right:1px solid #d1d5db;padding:6px 14px}
   .seg button:last-child{border-right:0}
@@ -107,7 +108,7 @@
       <span class="hint">Press Enter to plot. Use x, y, + − * / ^, sin, cos, exp, ln, sqrt, atan, pi; 2xy and x(1 − y) work.</span>
       <span class="err" id="err"></span>
     </div>
-    <div class="trow full">
+    <div class="trow full planeonly">
       <span class="tag">Show</span>
       <div class="checks">
         <label><input type="checkbox" id="cbEq" checked> Equilibria</label>
@@ -983,6 +984,7 @@ function setView(m){
   $('viewPlane').classList.toggle('on', m === 'plane');
   $('viewLocal').classList.toggle('on', m === 'local');
   $('stage').classList.toggle('mode-local', m === 'local');
+  $('toolbar').classList.toggle('local-mode', m === 'local');
   layout();
 }
 $('viewPlane').addEventListener('click', () => setView('plane'));
