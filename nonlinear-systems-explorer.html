@@ -739,15 +739,6 @@ function drawLocalPanel(ctx, V, F, stops, c, cls, ox, oy, forwardOnly){
   ctx.strokeStyle = COL.grid; ctx.lineWidth = 1.2;
   line(ctx, V.X(c.x), 0, V.X(c.x), s); line(ctx, 0, V.Y(c.y), s, V.Y(c.y));
   const r = (V.xmax - V.xmin)/2;
-  if ($('cbEig').checked && cls.lambdas && cls.lambdas.length === 2){
-    ctx.setLineDash([7, 5]); ctx.lineWidth = 2;
-    for (const lam of cls.lambdas){
-      const v = eigvec(cls.J, lam);
-      ctx.strokeStyle = Math.abs(lam) < 1e-9*Math.max(1, Math.abs(cls.tr)) ? '#9ca3af' : lam < 0 ? '#93b4f5' : '#f2a3a3';
-      line(ctx, V.X(c.x - 2*r*v[0]), V.Y(c.y - 2*r*v[1]), V.X(c.x + 2*r*v[0]), V.Y(c.y + 2*r*v[1]));
-    }
-    ctx.setLineDash([]);
-  }
   ctx.save(); ctx.beginPath(); ctx.rect(0, 0, s, s); ctx.clip();
   const seeds = [];
   // starting points spread over many directions and distances (golden-angle spiral),
@@ -767,8 +758,30 @@ function drawLocalPanel(ctx, V, F, stops, c, cls, ox, oy, forwardOnly){
   }
   for (const sp of separatrices(F, c, cls, V, stops)) drawPath(ctx, V, sp.pts, COL.sep, 2.4, 90, 10);
   ctx.restore();
+  if ($('cbEig').checked) drawEigenLines(ctx, V, c, cls);
   eqDot(ctx, V.X(c.x), V.Y(c.y), cls, 6.5);
   drawLocalTicks(ctx, V, ox, oy);
+}
+// Eigenvector lines of the linearization, drawn on top of the trajectories (white outline, dashed),
+// with arrows for the direction of motion: toward the equilibrium for a negative eigenvalue,
+// away from it for a positive one, none for a zero eigenvalue.
+function drawEigenLines(ctx, V, c, cls){
+  if (!cls.lambdas || cls.lambdas.length !== 2) return;
+  const r = (V.xmax - V.xmin)/2, col = '#0f766e';
+  for (const lam of cls.lambdas){
+    const v = eigvec(cls.J, lam);
+    const x1 = V.X(c.x - 2*r*v[0]), y1 = V.Y(c.y - 2*r*v[1]), x2 = V.X(c.x + 2*r*v[0]), y2 = V.Y(c.y + 2*r*v[1]);
+    ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 6; line(ctx, x1, y1, x2, y2);
+    ctx.setLineDash([9, 6]); ctx.strokeStyle = col; ctx.lineWidth = 2.6; line(ctx, x1, y1, x2, y2); ctx.setLineDash([]);
+    if (Math.abs(lam) < 1e-9*Math.max(1, Math.abs(cls.tr))) continue;
+    for (const sgn of [1, -1]) for (const f of [0.35, 0.75]){
+      const X = V.X(c.x + sgn*f*r*v[0]), Y = V.Y(c.y + sgn*f*r*v[1]);
+      // screen direction pointing away from the equilibrium along this half-line
+      let ux = sgn*v[0]*V.sx, uy = -sgn*v[1]*V.sy;
+      if (lam < 0){ ux = -ux; uy = -uy; }
+      arrow(ctx, X, Y, ux, uy, 30, col, 3, 14, true);
+    }
+  }
 }
 // Tick labels along the bottom and left edges, in the original x and y coordinates.
 // (ox, oy) shifts the linearization's u, v coordinates back to x = x* + u, y = y* + v,
