@@ -759,6 +759,35 @@ function drawLocalPanel(ctx, V, F, stops, c, cls, ox, oy){
   for (const sp of separatrices(F, c, cls, V, stops)) drawPath(ctx, V, sp.pts, COL.sep, 2.4, 90, 10);
   ctx.restore();
   eqDot(ctx, V.X(c.x), V.Y(c.y), cls, 6.5);
+  drawLocalTicks(ctx, V, ox, oy);
+}
+// Tick labels along the bottom and left edges, in the original x and y coordinates.
+// (ox, oy) shifts the linearization's u, v coordinates back to x = x* + u, y = y* + v,
+// so both local panels carry the same numbers and the zoom shows on both.
+function drawLocalTicks(ctx, V, ox, oy){
+  const s = localSize, step = niceStep(V.xmax - V.xmin, 4);
+  ctx.save();
+  ctx.font = '13px system-ui,-apple-system,Segoe UI,sans-serif';
+  ctx.lineJoin = 'round';
+  const label = (txt, x, y) => {
+    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.strokeText(txt, x, y);
+    ctx.fillStyle = '#4b5563'; ctx.fillText(txt, x, y);
+  };
+  for (let v = Math.ceil((V.xmin + ox)/step - 1e-9)*step; v <= V.xmax + ox + 1e-9*step; v += step){
+    const px = V.X(v - ox);
+    if (px < 22 || px > s - 22) continue;
+    ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 1.2; line(ctx, px, s - 6, px, s);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    label(fmtTick(v, step), px, s - 8);
+  }
+  for (let v = Math.ceil((V.ymin + oy)/step - 1e-9)*step; v <= V.ymax + oy + 1e-9*step; v += step){
+    const py = V.Y(v - oy);
+    if (py < 14 || py > s - 26) continue;
+    ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 1.2; line(ctx, 0, py, 6, py);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    label(fmtTick(v, step), 9, py);
+  }
+  ctx.restore();
 }
 function drawLocal(){
   const s = localSize;
