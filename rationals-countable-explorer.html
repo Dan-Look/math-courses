@@ -14,7 +14,8 @@
   header{padding:12px 24px 4px}
   h1{margin:0;font-size:1.6rem;font-weight:650}
   .wrap{padding:6px 24px 16px}
-  .viz{display:flex;gap:18px;align-items:flex-start;background:var(--panel);border-radius:14px;padding:12px 16px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .viz{background:var(--panel);border-radius:14px;padding:12px 16px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .top{display:flex;gap:18px;align-items:flex-start}
   .canvasWrap{flex:1 1 auto;min-width:0}
   .side{flex:0 0 250px;padding-top:6px}
   .section{margin-bottom:16px}
@@ -29,12 +30,13 @@
   .readout{font-size:1.5rem;min-height:1.6em;margin-bottom:10px;color:var(--ink)}
   .readout b{color:var(--accent)}
   canvas{display:block}
-  #list{font-size:1.05rem;line-height:1.85}
-  .chip{display:inline-block;margin:0 12px 0 0;white-space:nowrap}
+  #list{border-top:1px solid var(--line);margin-top:6px;padding:10px 4px 2px;font-size:1.45rem;white-space:nowrap;overflow-x:auto;overflow-y:hidden;min-height:2.4em}
+  #list .lead{color:var(--muted);font-size:.9rem;text-transform:uppercase;letter-spacing:.06em;font-weight:650;margin-right:14px}
+  .chip{display:inline-block;margin:0 22px 0 0;white-space:nowrap}
   .chip .k{color:var(--accent);font-weight:650}
   .chip.rep{color:var(--rep);text-decoration:line-through}
   .chip.rep .k{color:var(--rep)}
-  @media (max-width:900px){.viz{flex-direction:column}.side{flex:none;width:100%}}
+  @media (max-width:900px){.top{flex-direction:column}.side{flex:none;width:100%}}
 </style>
 </head>
 <body>
@@ -42,6 +44,7 @@
 
 <div class="wrap">
   <div class="viz">
+   <div class="top">
     <div class="canvasWrap"><canvas id="cv"></canvas></div>
 
     <div class="side">
@@ -69,11 +72,9 @@
         </div>
       </div>
 
-      <div class="section" style="margin-bottom:0">
-        <h2>The list</h2>
-        <div id="list"></div>
-      </div>
     </div>
+   </div>
+    <div id="list"></div>
   </div>
 </div>
 
@@ -121,7 +122,7 @@ const PAD = { L: 70, B: 60, T: 14, R: 14 };
 function resize(){
   const box = cv.parentElement.getBoundingClientRect();
   const top = cv.getBoundingClientRect().top + window.scrollY;
-  H = Math.max(380, window.innerHeight - top - 34);
+  H = Math.max(380, window.innerHeight - top - 34 - 70);   // leave room for the list along the bottom
   // use the panel's width, but keep cells from getting more than 2.2 times wider than tall
   const sy = (H - PAD.T - PAD.B) / (state.N + 0.9);
   const maxW = PAD.L + PAD.R + 2.2 * sy * (state.N + 1);
@@ -305,12 +306,13 @@ function updateReadout(seq){
 function updateList(){
   const box = document.getElementById('list');
   const seq = numbered();
-  if (!seq.length){ box.innerHTML = '&nbsp;'; return; }
-  box.innerHTML = seq.map((pt, i) => {
+  const chips = seq.map((pt, i) => {
     const [a, b] = labelOf(pt);
     const rep = pt.rep && state.stage === 3;
     return `<span class="chip${rep ? ' rep' : ''}"><span class="k">${i + 1}</span> ↦ ${a}/${b}</span>`;
-  }).join('') + '<span class="chip">…</span>';
+  }).join('');
+  box.innerHTML = '<span class="lead">The list</span>' + chips + (seq.length ? '<span class="chip">…</span>' : '');
+  box.scrollLeft = box.scrollWidth;   // keep the newest entries in view
 }
 
 // ---------- stepping ----------
