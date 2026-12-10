@@ -495,7 +495,7 @@ function regionArrows(sys, W, nx, ny){
 // stops once it has run alongside an existing one for about 25 pixels.
 const occKey = (x, y, V) => Math.floor(x*V.sx/6)*1e7 + Math.floor(y*V.sy/6);
 function markOcc(occ, pts, V){ for (const p of pts) occ.add(occKey(p[0], p[1], V)); }
-function integrate(F, x0, y0, dir, V, stops, maxSteps, occ, noClose){
+function integrate(F, x0, y0, dir, V, stops, maxSteps, occ){
   maxSteps = maxSteps || 6000;
   const pts = [[x0, y0]];
   const mx = 0.06*(V.xmax - V.xmin), my = 0.06*(V.ymax - V.ymin);
@@ -521,7 +521,6 @@ function integrate(F, x0, y0, dir, V, stops, maxSteps, occ, noClose){
     let hit = null;
     for (const e of stops) if (Math.hypot((x - e[0])*V.sx, (y - e[1])*V.sy) < 1.2){ hit = e; break; }
     if (hit){ pts.push([hit[0], hit[1]]); break; }
-    if (!noClose && travelled > 40 && Math.hypot((x - x0)*V.sx, (y - y0)*V.sy) < 1.0){ pts.push([x0, y0]); pts.closed = true; break; }
     const key = Math.floor(x*V.sx/4)*1e7 + Math.floor(y*V.sy/4), prev = visited.get(key);
     if (prev === undefined){ visited.set(key, k); overlap = 0; }
     else if (k - prev > 25){ if (++overlap > 20) break; }
@@ -531,12 +530,12 @@ function integrate(F, x0, y0, dir, V, stops, maxSteps, occ, noClose){
   return pts;
 }
 // Whole trajectory through (x, y), in forward-time order.
-// noClose: never treat a nearly closed loop as a closed orbit (used for the zoomed nonlinear
-// picture, where a slow spiral must not be drawn as a circle).
-function trajectoryThrough(F, x, y, V, stops, maxSteps, occ, noClose){
-  const f = integrate(F, x, y, 1, V, stops, maxSteps, occ, noClose);
+// A trajectory is never closed off when it nearly returns to its start: a slow spiral must not be
+// drawn as a closed orbit. A true closed orbit still appears closed, since it is traced all the way around.
+function trajectoryThrough(F, x, y, V, stops, maxSteps, occ){
+  const f = integrate(F, x, y, 1, V, stops, maxSteps, occ);
   let t = f;
-  if (!f.closed) t = integrate(F, x, y, -1, V, stops, maxSteps, occ, noClose).reverse().concat(f.slice(1));
+  if (!f.closed) t = integrate(F, x, y, -1, V, stops, maxSteps, occ).reverse().concat(f.slice(1));
   if (occ) markOcc(occ, t, V);
   return t;
 }
@@ -734,7 +733,7 @@ function zoomRadius(){
   const w = S.W ? S.W.xmax - S.W.xmin : 4;
   return w*0.005*Math.pow(50, +$('zoomR').value/100);
 }
-function drawLocalPanel(ctx, V, F, stops, c, cls, ox, oy, noClose){
+function drawLocalPanel(ctx, V, F, stops, c, cls, ox, oy){
   const s = localSize;
   ctx.clearRect(0, 0, s, s);
   ctx.strokeStyle = COL.grid; ctx.lineWidth = 1.2;
@@ -758,7 +757,7 @@ function drawLocalPanel(ctx, V, F, stops, c, cls, ox, oy, noClose){
     seeds.push([rad*Math.cos(a), rad*Math.sin(a)]);
   }
   const occ = new Set();
-  for (const [u, v] of seeds) drawPath(ctx, V, trajectoryThrough(F, c.x + u, c.y + v, V, stops, 3000, occ, noClose), COL.traj, 1.4, 80, 8);
+  for (const [u, v] of seeds) drawPath(ctx, V, trajectoryThrough(F, c.x + u, c.y + v, V, stops, 3000, occ), COL.traj, 1.4, 80, 8);
   for (const sp of separatrices(F, c, cls, V, stops)) drawPath(ctx, V, sp.pts, COL.sep, 2.4, 90, 10);
   ctx.restore();
   eqDot(ctx, V.X(c.x), V.Y(c.y), cls, 6.5);
@@ -806,7 +805,7 @@ function drawLocal(){
     drawLocalPanel(linCtx, VL, (u, v) => [a*u + b*v, c*u + d*v], [[0, 0]], {x:0, y:0}, cls, e.x, e.y);
   } else linCtx.clearRect(0, 0, s, s);
   const VN = makeView({xmin:e.x - r, xmax:e.x + r, ymin:e.y - r, ymax:e.y + r}, 0, 0, s, s);
-  if (viewMode === 'local') drawLocalPanel(nlCtx, VN, S.F, S.eqs.map(q => [q.x, q.y]), e, cls, 0, 0, true);
+  if (viewMode === 'local') drawLocalPanel(nlCtx, VN, S.F, S.eqs.map(q => [q.x, q.y]), e, cls, 0, 0);
 
   const badge = {ok:['b-ok','Reliable'], partial:['b-partial','Stability reliable, type not'], no:['b-no','Not determined by linearization']}[cls.rel];
   $('cls').innerHTML =
@@ -840,6 +839,7 @@ function syncSubToggles(){
   const on = $('cbNC').checked;
   for (const id of ['cbReg', 'cbNCA']) $(id).disabled = !on;
   $('lbReg').classList.toggle('off', !on); $('lbNCA').classList.toggle('off', !on);
+  for (const id of ['lbReg', 'lbNCA']) $(id).style.display = on ? '' : 'none';   // arrow options only with nullclines
 }
 
 // ---------- Layout ----------

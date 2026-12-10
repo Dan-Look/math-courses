@@ -407,7 +407,7 @@ $('expr').addEventListener('input',()=>{presetSel.value='';update();});
 $('tested').addEventListener('change',update);
 $('smallest').addEventListener('change',update);
 // The pair grid appears only with the tail range and ε-band; the sequence graph widens when it is hidden.
-function syncWindow(){const on=$('showWindow').checked;$('center').disabled=!on;$('pairCard').hidden=!on;for(const id of ['kSlider','kNumber','kMinus','kPlus'])$(id).disabled=!on;$('layout').classList.toggle('no-grid',!on);if(!on)selected=null;}
+function syncWindow(){const on=$('showWindow').checked;$('center').disabled=!on;$('pairCard').hidden=!on;for(const id of ['kSlider','kNumber','kMinus','kPlus'])$(id).disabled=!on;for(const id of ['kNumber','center'])$(id).closest('.field').style.display=on?'':'none';$('layout').classList.toggle('no-grid',!on);if(!on)selected=null;}
 $('showWindow').addEventListener('change',()=>{syncWindow();update();});
 $('center').addEventListener('change',update);
 syncWindow();
