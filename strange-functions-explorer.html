@@ -396,7 +396,7 @@ function updPlayBtns(){
   $('playQ').textContent = S.buildPlay ? '⏸ Pause' : '▶ Play';
   $('seqPlay').textContent = S.seqPlay ? '⏸ Pause' : '▶ Play';
 }
-function updDim(){ $('seqCtl').classList.toggle('dim',!S_().showSeq); }
+function updDim(){ $('seqCtl').style.display = S_().showSeq ? '' : 'none'; }   // sequence controls only when sequences are shown
 
 function fitBanner(){   // shrink the formula so it never wraps
   const b=$('formula'), pw=b.querySelector('.pw'); if(!pw) return;

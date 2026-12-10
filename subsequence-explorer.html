@@ -22,6 +22,7 @@ function render(){
  $('next').disabled=r==='custom'||count>=a.length;
  $('all').disabled=r==='custom'||count>=a.length;
  $('play').disabled=r==='custom'||count>=a.length;
+ for(const id of ['next','play','all'])$(id).style.display=r==='custom'?'none':'';   // custom rule: terms are picked by clicking
  $('count').textContent=count+' selected'+(r==='custom'?' (click the upper graph)':' of '+a.length);
  if(!count){
   $('status').innerHTML='Choose terms to see the mapping <span class="math">a<sub>nₖ</sub> → b<sub>k</sub></span>.';

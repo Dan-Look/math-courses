@@ -521,7 +521,6 @@ function integrate(F, x0, y0, dir, V, stops, maxSteps, occ){
     let hit = null;
     for (const e of stops) if (Math.hypot((x - e[0])*V.sx, (y - e[1])*V.sy) < 1.2){ hit = e; break; }
     if (hit){ pts.push([hit[0], hit[1]]); break; }
-    if (travelled > 40 && Math.hypot((x - x0)*V.sx, (y - y0)*V.sy) < 1.0){ pts.push([x0, y0]); pts.closed = true; break; }
     const key = Math.floor(x*V.sx/4)*1e7 + Math.floor(y*V.sy/4), prev = visited.get(key);
     if (prev === undefined){ visited.set(key, k); overlap = 0; }
     else if (k - prev > 25){ if (++overlap > 20) break; }
@@ -531,6 +530,8 @@ function integrate(F, x0, y0, dir, V, stops, maxSteps, occ){
   return pts;
 }
 // Whole trajectory through (x, y), in forward-time order.
+// A trajectory is never closed off when it nearly returns to its start: a slow spiral must not be
+// drawn as a closed orbit. A true closed orbit still appears closed, since it is traced all the way around.
 function trajectoryThrough(F, x, y, V, stops, maxSteps, occ){
   const f = integrate(F, x, y, 1, V, stops, maxSteps, occ);
   let t = f;
@@ -838,6 +839,7 @@ function syncSubToggles(){
   const on = $('cbNC').checked;
   for (const id of ['cbReg', 'cbNCA']) $(id).disabled = !on;
   $('lbReg').classList.toggle('off', !on); $('lbNCA').classList.toggle('off', !on);
+  for (const id of ['lbReg', 'lbNCA']) $(id).style.display = on ? '' : 'none';   // arrow options only with nullclines
 }
 
 // ---------- Layout ----------
