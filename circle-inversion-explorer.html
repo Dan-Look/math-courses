@@ -74,6 +74,8 @@
   .key { color: var(--muted); font-size: 12px; display: flex; flex-wrap: wrap; gap: 3px 12px; align-items: baseline; }
   .key .it { display: inline-flex; gap: 5px; align-items: baseline; white-space: nowrap; }
   .key .full { flex-basis: 100%; }
+  .credit { color: var(--muted); font-size: 12px; line-height: 1.45; margin: 6px 0 2px; }
+  .credit strong { color: var(--text); font-weight: 600; }
 </style>
 </head>
 <body>
@@ -81,6 +83,7 @@
   <aside id="side">
     <a id="back-link" href="math371.html" style="display:inline-block;margin:0 0 10px;font:600 13px system-ui,-apple-system,sans-serif;color:var(--accent);text-decoration:none">&larr; Math 371</a>
     <h1>n-Circle Inversion Explorer</h1>
+    <div class="credit" id="credit">Based on the original programs by <strong>Jason Carney</strong>, written while he was a student at Indiana University of Pennsylvania, working with Dan Look.</div>
     <div class="formula" id="formula"></div>
     <div class="sub" id="formulaNote"></div>
 
