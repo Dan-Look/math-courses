@@ -83,6 +83,11 @@
   .steps .readout { color: var(--muted); font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; margin-left: 6px; }
   .steps .readout b { color: #ffe65a; font-weight: 600; }
   #orbitList div.cur { color: #ffe65a; }
+  dialog#exportDlg { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; width: 440px; }
+  dialog#exportDlg::backdrop { background: rgba(0,0,0,0.55); }
+  dialog#exportDlg h3 { margin: 0 0 10px; font-size: 15px; }
+  .btn.primary { background: var(--accent2); border-color: var(--accent2); color: #fff; }
+  .btn:disabled { opacity: .5; cursor: default; }
 </style>
 </head>
 <body>
@@ -173,7 +178,7 @@
       <header><span class="title" id="titleP">Parameter plane</span>
         <button class="btn" data-act="out" title="Zoom out">−</button><button class="btn" data-act="in" title="Zoom in">+</button>
         <button class="btn" data-act="reset" title="Fit the picture (and keep fitting until you pan or zoom)">⌂</button><button class="btn" data-act="mark" title="Save this view">★</button>
-        <button class="btn" data-act="goto" title="Return to saved view">↩</button><button class="btn" data-act="png" title="Save PNG">⤓</button>
+        <button class="btn" data-act="goto" title="Return to saved view">↩</button><button class="btn" data-act="png" title="Download image (screen size or high resolution)">⤓</button>
       </header>
       <div class="stack"><canvas class="base"></canvas><canvas class="ov"></canvas></div>
       <footer><span class="cursor">&nbsp;</span><span class="win"></span></footer>
@@ -188,7 +193,7 @@
       <header><span class="title" id="titleJ">Dynamical plane</span>
         <button class="btn" data-act="out" title="Zoom out">−</button><button class="btn" data-act="in" title="Zoom in">+</button>
         <button class="btn" data-act="reset" title="Fit the picture (and keep fitting until you pan or zoom)">⌂</button><button class="btn" data-act="mark" title="Save this view">★</button>
-        <button class="btn" data-act="goto" title="Return to saved view">↩</button><button class="btn" data-act="png" title="Save PNG">⤓</button>
+        <button class="btn" data-act="goto" title="Return to saved view">↩</button><button class="btn" data-act="png" title="Download image (screen size or high resolution)">⤓</button>
       </header>
       <div class="stack"><canvas class="base"></canvas><canvas class="ov"></canvas></div>
       <footer><span class="cursor">&nbsp;</span><span class="win"></span></footer>
@@ -217,6 +222,23 @@
   </main>
 </div>
 
+<dialog id="exportDlg">
+  <form method="dialog" id="exportForm">
+    <h3 id="exTitle">Export image</h3>
+    <div class="row"><label>Size</label><div class="seg" id="exSize"><button type="button" data-v="2000">2000 px</button><button type="button" data-v="4000">4000 px</button><button type="button" data-v="6000">6000 px</button></div></div>
+    <div class="row"><label>Smoothing</label><div class="seg" id="exSS"><button type="button" data-v="1">Off</button><button type="button" data-v="2">2×2</button><button type="button" data-v="3">3×3</button></div></div>
+    <div class="row"><label>Iterations</label><input type="number" id="exIter" min="1" step="50"></div>
+    <div class="checks"><label><input type="checkbox" id="exOv"> Include the overlays shown on screen (axes, orbit, …)</label></div>
+    <div class="note" id="exInfo"></div>
+    <div class="note" id="exStatus"></div>
+    <div class="row" style="justify-content:flex-end;gap:6px;margin-top:12px">
+      <button type="button" class="btn" id="exQuick" title="Save exactly what is on screen">Screen-size PNG</button>
+      <button type="button" class="btn" id="exClose">Close</button>
+      <button type="button" class="btn primary" id="exGo">Render &amp; download</button>
+    </div>
+  </form>
+</dialog>
+
 <script>
 "use strict";
 /* ============================================================
@@ -235,7 +257,7 @@ const S = {
   layout: "both", res: 1, showJ: true,
   jIter: 200, tol: 1e-4, shade: true,
   pIter: 300, pMode: "classic",
-  ov: { circles: false, crit: true, critOrb: false, cycles: true, axes: true, orbit: false },
+  ov: { circles: false, crit: false, critOrb: false, cycles: false, axes: true, orbit: false },
   orbN: 60, orbit: null, orbStep: null,   // orbStep: null = show all iterates, k = show z0..zk
   mv: { marks: [], path: "smooth", loop: false, ease: true, label: true, dur: 8, hold: 0.5, fps: 30, size: 720, panels: "both", win: "path" },
   views: JSON.parse(JSON.stringify(DEFAULT_VIEWS)),
@@ -373,12 +395,20 @@ const plainJ = () => PLAIN;
 
 function pixelJ(C, x, y) {
   const n = C.n, anti = C.anti, cr = C.cr, ci = C.ci, px = C.px, py = C.py, pa = C.pa, np = px.length, tol2 = C.tol2;
+  let qx = x, qy = y;                       // previous iterate, for fractional capture time
   for (let i = 1; i <= C.maxIter; i++) {
+    qx = x; qy = y;
     step(x, y, cr, ci, n, anti); x = OR; y = OI;
     for (let k = 0; k < np; k++) {
       const dx = x - px[k], dy = y - py[k];
       if (dx * dx + dy * dy < tol2) {
-        const att = C.atts[pa[k]], col = att.color, e = 1 - Math.exp(-i / 9);
+        const att = C.atts[pa[k]], col = att.color;
+        // continuous shading: interpolate where the orbit crossed the capture radius
+        let dp2 = Infinity;
+        for (let m = 0; m < np; m++) if (pa[m] === pa[k]) { const ex = qx - px[m], ey = qy - py[m]; dp2 = Math.min(dp2, ex * ex + ey * ey); }
+        const d2 = dx * dx + dy * dy + 1e-300;
+        const fr = dp2 > d2 ? Math.min(1, Math.max(0, Math.log(tol2 / d2) / Math.log(dp2 / d2))) : 0;
+        const e = 1 - Math.exp(-Math.max(0, i - fr) / 9);
         if (C.onlyZero) {   // everything goes to 0: show capture time with the escape palette, Julia set black
           const ratio = Math.log(dx * dx + dy * dy + 1e-300) / Math.log(tol2);
           const sm = Math.max(0, i - Math.log(Math.max(1, ratio)) / Math.log(Math.max(2, n - 1)));
@@ -816,7 +846,7 @@ function attachMouse(P) {
     else if (act === "reset") refit(P, true);
     else if (act === "mark") { S.marks[P.kind] = { ...v, coord: S.coord }; b.textContent = "★"; flash(b); return; }
     else if (act === "goto") { const m = S.marks[P.kind]; if (!m || (P.kind === "P" && m.coord !== S.coord)) { flash(b); return; } setView(P, { cx: m.cx, cy: m.cy, hw: m.hw }); }
-    else if (act === "png") { savePNG(P); return; }
+    else if (act === "png") { openExport(P); return; }
     drawOverlay(P); render(P, false); saveHash();
   }));
 }
@@ -833,6 +863,98 @@ function setParam(a, b, live, fromClick, holdView) {
   if (live) { render(PJ, true); clearTimeout(liveTimer); liveTimer = setTimeout(() => { if (!holdView) refit(PJ); render(PJ, false); }, 250); }
   else { refit(PJ); render(PJ, false); }
   saveHashSoon();
+}
+
+/* ---------- high-resolution export ---------- */
+const EX = { P: null, size: 4000, ss: 2, busy: false, cancel: false };
+function openExport(P) {
+  const $ = (id) => document.getElementById(id);
+  EX.P = P;
+  $("exTitle").textContent = `Export ${P.kind === "J" ? "dynamical plane" : "parameter plane"}`;
+  $("exIter").value = P.kind === "J" ? S.jIter : S.pIter;
+  $("exStatus").textContent = "";
+  syncExport();
+  $("exportDlg").showModal();
+}
+function syncExport() {
+  const $ = (id) => document.getElementById(id);
+  $("exSize").querySelectorAll("button").forEach(b => b.classList.toggle("on", +b.dataset.v === EX.size));
+  $("exSS").querySelectorAll("button").forEach(b => b.classList.toggle("on", +b.dataset.v === EX.ss));
+  const inches = (EX.size / 300).toFixed(1);
+  $("exInfo").innerHTML = `${EX.size} × ${EX.size} pixels (${inches} in. wide at 300 dpi)` + (EX.ss > 1 ? `, ${EX.ss * EX.ss} samples per pixel for smooth edges.` : ".")
+    + ` Same window as on screen.` + (EX.size * EX.ss >= 12000 ? " This one can take several minutes." : "");
+}
+async function renderHQ(P, ss, onProgress) {
+  const C = P.kind === "J" ? buildJContext() : buildPContext(), fn = P.kind === "J" ? (S.showJ ? pixelJ : plainJ) : pixelP;
+  P.ctx = C;
+  const W = P.W, H = P.H, buf = P.buf, v = P.view;
+  const x0 = v.cx - v.hw, y0 = v.cy + v.hw, dx = 2 * v.hw / W, dy = 2 * v.hw / H, n2 = ss * ss;
+  let t0 = performance.now();
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      if (ss === 1) { buf[y * W + x] = fn(C, x0 + (x + 0.5) * dx, y0 - (y + 0.5) * dy); continue; }
+      let r = 0, g = 0, b = 0;
+      for (let j = 0; j < ss; j++) for (let i = 0; i < ss; i++) {
+        const c = fn(C, x0 + (x + (i + 0.5) / ss) * dx, y0 - (y + (j + 0.5) / ss) * dy);
+        r += c & 255; g += (c >>> 8) & 255; b += (c >>> 16) & 255;
+      }
+      buf[y * W + x] = pack(r / n2 + 0.5 | 0, g / n2 + 0.5 | 0, b / n2 + 0.5 | 0);
+    }
+    if (performance.now() - t0 > 60) { onProgress((y + 1) / H); await new Promise(r => setTimeout(r, 0)); if (EX.cancel) return false; t0 = performance.now(); }
+  }
+  P.bctx.putImageData(P.img, 0, 0);
+  return true;
+}
+async function exportHQ() {
+  const $ = (id) => document.getElementById(id), P = EX.P;
+  if (EX.busy) { EX.cancel = true; return; }
+  const iters = Math.round(+$("exIter").value);
+  if (!(iters > 0)) { $("exStatus").textContent = "Enter a positive number of iterations."; return; }
+  EX.busy = true; EX.cancel = false;
+  $("exGo").textContent = "Cancel"; $("exQuick").disabled = true; $("exClose").disabled = true;
+  const key = P.kind === "J" ? "jIter" : "pIter", savedIter = S[key];
+  S[key] = iters;
+  let Q = null;
+  try {
+    $("exStatus").textContent = "Preparing…";
+    await new Promise(r => setTimeout(r, 30));
+    Q = offscreenPanel(P.kind, EX.size, { ...viewOf(P) });
+    Q.lw = EX.size / (P.W / S.res);            // overlays scaled to match the screen
+    const t0 = performance.now();
+    const ok = await renderHQ(Q, EX.ss, (f) => {
+      const el = (performance.now() - t0) / 1000, left = f > 0.02 ? el / f * (1 - f) : 0;
+      $("exStatus").textContent = `Rendering… ${Math.round(f * 100)}%` + (left ? ` · about ${Math.ceil(left)} s left` : "");
+    });
+    if (!ok) { $("exStatus").textContent = "Cancelled."; return; }
+    if ($("exOv").checked) drawOverlay(Q);
+    const out = document.createElement("canvas"); out.width = out.height = EX.size;
+    const oc = out.getContext("2d"); oc.drawImage(Q.base, 0, 0); if ($("exOv").checked) oc.drawImage(Q.ov, 0, 0);
+    $("exStatus").textContent = "Saving PNG…";
+    const blob = await new Promise(r => out.toBlob(r, "image/png"));
+    if (!blob) throw "the browser could not create an image this large; try a smaller size";
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = exportName(P, `_${EX.size}px`); a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    $("exStatus").textContent = `Saved ${a.download} (${(blob.size / 1048576).toFixed(1)} MB) in ${((performance.now() - t0) / 1000).toFixed(0)} s.`;
+  } catch (e) {
+    $("exStatus").textContent = "Something went wrong: " + e;
+  } finally {
+    S[key] = savedIter; EX.busy = false; Q = null;
+    $("exGo").textContent = "Render & download"; $("exQuick").disabled = false; $("exClose").disabled = false;
+  }
+}
+function exportName(P, suffix) {
+  const L = S.coord === "r" ? "r" : "lambda";
+  return `${P.kind === "J" ? "julia" : "parameter"}_${S.family}_n${S.n}${P.kind === "J" ? `_${L}${fmt(S.pRe)}${S.pIm < 0 ? "-" : "+"}${fmt(Math.abs(S.pIm))}i` : `_${L}plane`}${suffix || ""}.png`;
+}
+function bindExport() {
+  const $ = (id) => document.getElementById(id);
+  $("exSize").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && !EX.busy) { EX.size = +b.dataset.v; syncExport(); } });
+  $("exSS").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && !EX.busy) { EX.ss = +b.dataset.v; syncExport(); } });
+  $("exOv").checked = true;
+  $("exGo").addEventListener("click", exportHQ);
+  $("exQuick").addEventListener("click", () => { savePNG(EX.P); $("exportDlg").close(); });
+  $("exClose").addEventListener("click", () => $("exportDlg").close());
+  $("exportDlg").addEventListener("cancel", (e) => { if (EX.busy) e.preventDefault(); });
 }
 
 function savePNG(P) {
@@ -1208,6 +1330,7 @@ document.querySelectorAll("details[data-k]").forEach(d => {
 });
 bindControls();
 bindMovieControls();
+bindExport();
 updateFormula();
 attachMouse(PJ); attachMouse(PP);
 refit(PP); refit(PJ);
