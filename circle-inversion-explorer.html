@@ -76,6 +76,7 @@
   .key .full { flex-basis: 100%; }
   .credit { color: var(--muted); font-size: 12px; line-height: 1.45; margin: 6px 0 2px; }
   .credit strong { color: var(--text); font-weight: 600; }
+  input[type=range] { width: 100%; min-width: 0; accent-color: var(--accent); }
 </style>
 </head>
 <body>
@@ -97,6 +98,9 @@
       </div>
       <div class="row"><label id="pReLab">Re r</label><input type="number" id="pRe" step="0.01"></div>
       <div class="row"><label id="pImLab">Im r</label><input type="number" id="pIm" step="0.01"></div>
+      <div class="row"><label>Radius |r|</label>
+        <input type="range" id="rSlider" min="0.05" max="4" step="0.005"><input type="number" id="rNum" step="0.01" min="0" style="width:72px;flex:none">
+      </div>
       <div class="note" id="pOther"></div>
       <div class="subhead">Show</div>
       <div class="seg" id="laySeg"><button data-v="both">Both planes</button><button data-v="J">Dynamical</button><button data-v="P">Parameter</button></div>
@@ -146,6 +150,7 @@
         <li>Hold <kbd>Shift</kbd> while moving over the parameter plane to update the Julia set live.</li>
         <li>Turn on <b>Orbit</b> under the dynamical plane, then click to trace an orbit; drag its white starting dot to move it live.</li>
         <li><kbd>⌥</kbd>-click the parameter plane to mark points for a movie.</li>
+        <li>Turn off <b>Julia set</b> under the dynamical plane to show only the circles; slide the radius to watch them move.</li>
         <li>Each view fits its picture automatically until you pan or zoom; ⌂ fits it again.</li>
         <li>★ saves a view and ↩ returns to it; ⤓ saves a PNG.</li>
         <li>Settings are kept in the page address, so a bookmark brings back this exact picture.</li>
@@ -183,6 +188,7 @@
       <footer><span class="cursor">&nbsp;</span><span class="win"></span></footer>
       <div class="below">
         <div class="chips">
+          <label class="chip" title="Turn off to show only the circles"><input type="checkbox" id="showJ">Julia set</label>
           <label class="chip" title="Click the plane to start an orbit; drag its starting dot"><input type="checkbox" id="ovOrbit">Orbit</label>
           <label class="chip"><input type="checkbox" id="ovCrit">Critical points</label>
           <label class="chip"><input type="checkbox" id="ovCritOrb">Critical orbits</label>
@@ -212,7 +218,7 @@ const DEFAULT_VIEWS = { J: { cx: 0, cy: 0, hw: 5 }, Pr: { cx: 0, cy: 0, hw: 3 },
 
 const S = {
   family: "anti", n: 3, coord: "r", pRe: 1.5, pIm: 0,
-  layout: "both", res: 1,
+  layout: "both", res: 1, showJ: true,
   jIter: 200, tol: 1e-4, shade: true,
   pIter: 300, pMode: "classic",
   ov: { circles: false, crit: true, critOrb: false, cycles: true, axes: true, orbit: false },
@@ -348,6 +354,8 @@ function buildPContext() {
 
 const pack = (r, g, b) => (255 << 24) | (b << 16) | (g << 8) | r;   // little-endian RGBA
 const BLACK = pack(0, 0, 0);
+const PLAIN = pack(23, 26, 33);
+const plainJ = () => PLAIN;
 
 function pixelJ(C, x, y) {
   const n = C.n, anti = C.anti, cr = C.cr, ci = C.ci, px = C.px, py = C.py, pa = C.pa, np = px.length, tol2 = C.tol2;
@@ -450,10 +458,11 @@ function fitP() {
   }
   return { ...DEFAULT_VIEWS[S.coord === "r" ? "Pr" : "Pl"] };
 }
+function fitCircles() { const [rr, ri] = paramR(); return { cx: 0, cy: 0, hw: 1.15 * (1 + Math.hypot(rr, ri)) }; }
 function refit(P, force) {
   const key = viewKey(P);
   if (!force && !S.auto[key]) return;
-  setView(P, P.kind === "J" ? fitJ() : fitP(), true);
+  setView(P, P.kind === "J" ? (S.showJ ? fitJ() : fitCircles()) : fitP(), true);
   drawOverlay(P);
 }
 
@@ -465,8 +474,8 @@ function render(P, previewOnly) {
   P.ctx = C;
   if (P.kind === "J") { updateAttractorInfo(C.atts); drawOverlay(PJ); }
   updateWinLabel(P);
-  const fn = P.kind === "J" ? pixelJ : pixelP;
-  const passes = previewOnly ? [5] : [4, 1];
+  const fn = P.kind === "J" ? (S.showJ ? pixelJ : plainJ) : pixelP;
+  const passes = P.kind === "J" && !S.showJ ? [1] : previewOnly ? [5] : [4, 1];
   let pi = 0, y = 0;
   const W = P.W, H = P.H, buf = P.buf, v = viewOf(P);
   const x0 = v.cx - v.hw, y0 = v.cy + v.hw, dx = 2 * v.hw / W, dy = 2 * v.hw / H;
@@ -525,11 +534,17 @@ function drawOverlay(P) {
   }
   const n = S.n, [rr, ri] = paramR(), rad = Math.hypot(rr, ri);
   if (S.ov.circles) {
-    c.save(); c.strokeStyle = "rgba(255,255,255,0.6)"; c.lineWidth = 1 * R; c.setLineDash([5 * R, 4 * R]);
-    for (let k = 0; k < n; k++) {
-      const t = 2 * Math.PI * k / n, [x, y] = toPix(P, Math.cos(t), Math.sin(t));
-      c.beginPath(); c.arc(x, y, rad * scale, 0, 2 * Math.PI); c.stroke();
+    c.save();
+    if (S.showJ) { c.strokeStyle = "rgba(255,255,255,0.6)"; c.lineWidth = 1 * R; c.setLineDash([5 * R, 4 * R]); }
+    else { c.strokeStyle = "rgba(150,195,255,0.95)"; c.lineWidth = 1.6 * R; c.fillStyle = "rgba(110,168,255,0.10)"; }
+    const centers = [];
+    for (let k = 0; k < n; k++) { const t = 2 * Math.PI * k / n; centers.push(toPix(P, Math.cos(t), Math.sin(t))); }
+    for (const [x, y] of centers) {
+      c.beginPath(); c.arc(x, y, rad * scale, 0, 2 * Math.PI);
+      if (!S.showJ) c.fill();
+      c.stroke();
     }
+    if (!S.showJ) for (const [x, y] of centers) dot(c, x, y, 2.5 * R, "rgba(150,195,255,0.95)", null);
     c.restore();
   }
   const C = P.ctx;
@@ -586,8 +601,10 @@ function updateOrbitList() {
 }
 
 /* ---------- info panels ---------- */
+const ordinal = (k) => k + ((k % 100 >= 11 && k % 100 <= 13) ? "th" : ({ 1: "st", 2: "nd", 3: "rd" }[k % 10] || "th"));
 function updateAttractorInfo(atts) {
   const el = document.getElementById("attractors");
+  if (!S.showJ) { el.innerHTML = `<span class="it">Julia set hidden: ${S.ov.circles ? `the ${S.n} circles have radius |r| and are centered at the ${ordinal(S.n)} roots of unity.` : "turn on Circles to see the circles."}</span>`; return; }
   const names = (a) => a.crit.length ? " ← " + a.crit.map(k => "c" + sub(k + 1)).join(", ") : "";
   const sw = (col) => `<span class="sw" style="background:${col}"></span>`;
   if (atts.length === 1 && atts[0].zero) {
@@ -617,6 +634,9 @@ function updateFormula() {
   document.getElementById("pReLab").textContent = "Re " + L;
   document.getElementById("pImLab").textContent = "Im " + L;
   const [rr, ri] = paramR(), [lr, li] = cinv(rr, ri);
+  const rad = Math.hypot(rr, ri), sl = document.getElementById("rSlider");
+  sl.max = Math.max(4, Math.ceil(rad)); sl.value = rad;
+  if (document.activeElement !== document.getElementById("rNum")) document.getElementById("rNum").value = +rad.toPrecision(6);
   document.getElementById("pOther").innerHTML = (S.coord === "r" ? `λ = 1/r = ${fmtC(+lr.toPrecision(6), +li.toPrecision(6))}` : `r = ${fmtC(+rr.toPrecision(6), +ri.toPrecision(6))}`)
     + `&nbsp;·&nbsp; |r| = ${fmt(+Math.hypot(rr, ri).toPrecision(6))}`;
   document.getElementById("titleP").textContent = `Parameter plane (${L})`;
@@ -732,14 +752,14 @@ function attachMouse(P) {
 function flash(b) { b.style.borderColor = "var(--accent)"; setTimeout(() => (b.style.borderColor = ""), 400); }
 
 let liveTimer = 0;
-function setParam(a, b, live, fromClick) {
+function setParam(a, b, live, fromClick, holdView) {
   if (fromClick) {               // round to about one pixel of the parameter-plane view
     const d = Math.max(0, Math.ceil(-Math.log10(2 * viewOf(PP).hw / (PP.W || 500))) + 1);
     S.pRe = +a.toFixed(d); S.pIm = +b.toFixed(d);
   } else { S.pRe = +a.toPrecision(12); S.pIm = +b.toPrecision(12); }
   document.getElementById("pRe").value = S.pRe; document.getElementById("pIm").value = S.pIm;
   updateFormula(); drawOverlay(PP); updateOrbitList();
-  if (live) { render(PJ, true); clearTimeout(liveTimer); liveTimer = setTimeout(() => { refit(PJ); render(PJ, false); }, 250); }
+  if (live) { render(PJ, true); clearTimeout(liveTimer); liveTimer = setTimeout(() => { if (!holdView) refit(PJ); render(PJ, false); }, 250); }
   else { refit(PJ); render(PJ, false); }
   saveHashSoon();
 }
@@ -757,6 +777,7 @@ function saveHash() {
   const v = S.views, q = new URLSearchParams({
     f: S.family, n: S.n, c: S.coord, p: `${S.pRe},${S.pIm}`, l: S.layout, ji: S.jIter, pi: S.pIter, t: S.tol, pm: S.pMode,
   });
+  if (!S.showJ) q.set("cj", "0");
   if (S.mv.marks.length) q.set("m", S.mv.marks.map(m => m.join(",")).join(";"));
   if (!S.auto.J) q.set("j", `${v.J.cx},${v.J.cy},${v.J.hw}`);
   if (!S.auto.Pr) q.set("pr", `${v.Pr.cx},${v.Pr.cy},${v.Pr.hw}`);
@@ -778,6 +799,7 @@ function loadHash() {
   S.jIter = Math.max(1, num("ji", S.jIter)); S.pIter = Math.max(1, num("pi", S.pIter));
   S.tol = num("t", S.tol) > 0 ? num("t", S.tol) : S.tol;
   if (["classic", "period"].includes(q.get("pm"))) S.pMode = q.get("pm");
+  if (q.get("cj") === "0") { S.showJ = false; S.ov.circles = true; }
   if (q.has("m")) S.mv.marks = q.get("m").split(";").map(t => t.split(",").map(Number)).filter(m => m.length === 2 && m.every(isFinite));
   for (const [k, h] of [["J", "j"], ["Pr", "pr"], ["Pl", "pl"]]) if (q.has(h)) { S.views[k] = view(h, S.views[k]); S.auto[k] = false; }
 }
@@ -827,10 +849,27 @@ function bindControls() {
 
   $("shade").checked = S.shade;
   $("shade").addEventListener("change", () => { S.shade = $("shade").checked; render(PJ, false); });
+  $("showJ").checked = S.showJ;
+  $("showJ").addEventListener("change", () => {
+    S.showJ = $("showJ").checked;
+    if (!S.showJ && !S.ov.circles) { S.ov.circles = true; $("ovCircles").checked = true; }
+    refit(PJ); render(PJ, false); saveHash();
+  });
+  const setRadius = (R, live) => {
+    if (!(R >= 0)) return;
+    const [rr, ri] = paramR(), th = (rr || ri) ? Math.atan2(ri, rr) : 0;
+    let a = R * Math.cos(th), b = R * Math.sin(th);
+    if (Math.abs(b) < 1e-12) b = 0;
+    if (S.coord === "l") { if (R === 0) return; [a, b] = cinv(a, b); }
+    setParam(a, b, live, false, live);    // keep the window steady while sliding; refit on release
+  };
+  $("rSlider").addEventListener("input", () => setRadius(+$("rSlider").value, true));
+  $("rSlider").addEventListener("change", () => setRadius(+$("rSlider").value, false));
+  $("rNum").addEventListener("change", () => setRadius(parseFloat($("rNum").value), false));
   const ovMap = { ovOrbit: "orbit", ovCircles: "circles", ovCrit: "crit", ovCritOrb: "critOrb", ovCycles: "cycles", ovAxes: "axes" };
   for (const [id, k] of Object.entries(ovMap)) {
     $(id).checked = S.ov[k];
-    $(id).addEventListener("change", () => { S.ov[k] = $(id).checked; drawOverlay(PJ); drawOverlay(PP); updateOrbitList(); });
+    $(id).addEventListener("change", () => { S.ov[k] = $(id).checked; drawOverlay(PJ); drawOverlay(PP); updateOrbitList(); if (!S.showJ && PJ.ctx) updateAttractorInfo(PJ.ctx.atts); });
   }
   $("orbN").value = S.orbN;
   $("orbN").addEventListener("change", () => { const v = Math.round(+$("orbN").value); if (v > 0) { S.orbN = v; drawOverlay(PJ); updateOrbitList(); } });
@@ -942,7 +981,7 @@ function offscreenPanel(kind, size, view) {
   return P;
 }
 async function renderFull(P) {        // complete render, yielding to the browser now and then
-  const C = P.kind === "J" ? buildJContext() : buildPContext(), fn = P.kind === "J" ? pixelJ : pixelP;
+  const C = P.kind === "J" ? buildJContext() : buildPContext(), fn = P.kind === "J" ? (S.showJ ? pixelJ : plainJ) : pixelP;
   P.ctx = C;
   const W = P.W, H = P.H, buf = P.buf, v = P.view;
   const x0 = v.cx - v.hw, y0 = v.cy + v.hw, dx = 2 * v.hw / W, dy = 2 * v.hw / H;
@@ -979,8 +1018,8 @@ async function makeMovie() {
     let jview = { ...S.views.J };
     if (mv.win === "path") {
       let hw = 0;
-      for (let i = 0; i < frames.length; i += Math.max(1, Math.floor(frames.length / 40))) { S.pRe = frames[i][0]; S.pIm = frames[i][1]; hw = Math.max(hw, fitJ().hw); }
-      S.pRe = frames[frames.length - 1][0]; S.pIm = frames[frames.length - 1][1]; hw = Math.max(hw, fitJ().hw);
+      for (let i = 0; i < frames.length; i += Math.max(1, Math.floor(frames.length / 40))) { S.pRe = frames[i][0]; S.pIm = frames[i][1]; hw = Math.max(hw, (S.showJ ? fitJ() : fitCircles()).hw); }
+      S.pRe = frames[frames.length - 1][0]; S.pIm = frames[frames.length - 1][1]; hw = Math.max(hw, (S.showJ ? fitJ() : fitCircles()).hw);
       jview = { cx: 0, cy: 0, hw };
     }
     const PJm = offscreenPanel("J", size, jview);
@@ -993,7 +1032,7 @@ async function makeMovie() {
     const blobs = [], t0 = performance.now(), L = S.coord === "r" ? "r" : "λ";
     for (let i = 0; i < frames.length; i++) {
       S.pRe = frames[i][0]; S.pIm = frames[i][1];
-      if (mv.win === "each") PJm.view = fitJ();
+      if (mv.win === "each") PJm.view = S.showJ ? fitJ() : fitCircles();
       if (!(await renderFull(PJm))) throw "cancel";
       oc.fillStyle = "#000"; oc.fillRect(0, 0, out.width, out.height);
       if (both) { drawOverlay(PPm); oc.drawImage(PPm.base, 0, 0); oc.drawImage(PPm.ov, 0, 0); }
