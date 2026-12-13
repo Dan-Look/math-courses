@@ -119,6 +119,12 @@
 
     <details data-k="settings"><summary>Settings</summary>
       <div class="row"><label>Resolution</label><div class="seg" id="resSeg"><button data-v="1">Standard</button><button data-v="2">High</button></div></div>
+      <div class="subhead">Speed</div>
+      <div class="checks">
+        <label><input type="checkbox" id="engPar"> Parallel rendering <span id="engCores" style="color:var(--muted)"></span></label>
+        <label><input type="checkbox" id="engSym"> Use symmetry</label>
+      </div>
+      <div class="note">Turn these off to compare; the time for the last full render shows under each plot.</div>
       <div class="subhead">Dynamical plane</div>
       <div class="row"><label>Iterations</label><input type="number" id="jIter" min="1" step="10"></div>
       <div class="row"><label>Tolerance</label><input type="text" id="tol"></div>
@@ -137,14 +143,15 @@
       <div class="note"><kbd>⌥ Option</kbd>-click (Alt-click) the parameter plane to mark points along a path. The movie follows the path, in order.</div>
       <div class="row" style="gap:4px"><button class="btn" id="mvAdd">Add current</button><button class="btn" id="mvUndo">Remove last</button><button class="btn" id="mvClear">Clear</button></div>
       <div id="markList"></div>
+      <div class="row"><label>Motion</label><div class="seg" id="mvMotion"><button data-v="glide">Glide through</button><button data-v="stop">Stop at marks</button></div></div>
       <div class="row"><label>Path</label><div class="seg" id="mvPath"><button data-v="straight">Straight</button><button data-v="smooth">Smooth</button></div></div>
       <div class="checks">
         <label><input type="checkbox" id="mvLoop"> Return to the first point</label>
-        <label><input type="checkbox" id="mvEase"> Ease in and out at marks</label>
+        <label><input type="checkbox" id="mvEase"> <span id="mvEaseLab">Ease in at the start and out at the end</span></label>
         <label><input type="checkbox" id="mvLabel"> Show the parameter value</label>
       </div>
       <div class="row"><label>Duration (s)</label><input type="number" id="mvDur" min="1" step="1"></div>
-      <div class="row"><label>Pause at marks</label><input type="number" id="mvHold" min="0" step="0.25"></div>
+      <div class="row" id="mvHoldRow"><label>Pause at marks</label><input type="number" id="mvHold" min="0" step="0.25"></div>
       <div class="row"><label>Frame rate</label><input type="number" id="mvFps" min="5" max="60" step="5"></div>
       <div class="row"><label>Size</label><div class="seg" id="mvSize"><button data-v="480">480</button><button data-v="720">720</button><button data-v="1080">1080</button></div></div>
       <div class="row"><label>Panels</label><div class="seg" id="mvPanels"><button data-v="J">Dynamical</button><button data-v="both">Both</button></div></div>
@@ -259,7 +266,7 @@ const S = {
   pIter: 300, pMode: "classic",
   ov: { circles: false, crit: false, critOrb: false, cycles: false, axes: true, orbit: false },
   orbN: 60, orbit: null, orbStep: null,   // orbStep: null = show all iterates, k = show z0..zk
-  mv: { marks: [], path: "smooth", loop: false, ease: true, label: true, dur: 8, hold: 0.5, fps: 30, size: 720, panels: "both", win: "path" },
+  mv: { marks: [], motion: "glide", path: "smooth", loop: false, ease: true, label: true, dur: 8, hold: 0.5, fps: 30, size: 720, panels: "both", win: "path" },
   views: JSON.parse(JSON.stringify(DEFAULT_VIEWS)),
   marks: { J: null, P: null },
   auto: { J: true, Pr: true, Pl: true },   // view follows the picture until the user pans/zooms
@@ -393,7 +400,10 @@ const BLACK = pack(0, 0, 0);
 const PLAIN = pack(23, 26, 33);
 const plainJ = () => PLAIN;
 
-function pixelJ(C, x, y) {
+// Result code for a dynamical-plane pixel: 0 = not captured; otherwise
+// ((attractor index + 1) << 16) | shade, shade in 0..65535 (or a palette index when only 0 attracts).
+// Keeping "which attractor" separate from the color lets symmetric copies permute attractors.
+function pixelJcode(C, x, y) {
   const n = C.n, anti = C.anti, cr = C.cr, ci = C.ci, px = C.px, py = C.py, pa = C.pa, np = px.length, tol2 = C.tol2;
   let qx = x, qy = y;                       // previous iterate, for fractional capture time
   for (let i = 1; i <= C.maxIter; i++) {
@@ -412,16 +422,24 @@ function pixelJ(C, x, y) {
         if (C.onlyZero) {   // everything goes to 0: show capture time with the escape palette, Julia set black
           const ratio = Math.log(dx * dx + dy * dy + 1e-300) / Math.log(tol2);
           const sm = Math.max(0, i - Math.log(Math.max(1, ratio)) / Math.log(Math.max(2, n - 1)));
-          return ESC_LUT[Math.min(1023, Math.log1p(sm) / Math.log(41) * 1023 | 0)];
+          return ((pa[k] + 1) << 16) | Math.min(1023, Math.log1p(sm) / Math.log(41) * 1023 | 0);
         }
-        // basin of 0 stays light (its preimages come out nearly white); other basins use the full range
-        const v = C.shade ? (att.zero ? 0.5 + 0.5 * e : 0.25 + 0.75 * e) : (att.zero ? 0.9 : 0.85);
-        return pack(col[0] * v | 0, col[1] * v | 0, col[2] * v | 0);
+        return ((pa[k] + 1) << 16) | Math.min(65535, e * 65535 + 0.5 | 0);
       }
     }
   }
-  return BLACK;
+  return 0;
 }
+function colorJ(C, code) {
+  if (!code) return BLACK;
+  const q = code & 65535;
+  if (C.onlyZero) return ESC_LUT[q];
+  const att = C.atts[(code >>> 16) - 1], col = att.color, e = q / 65535;
+  // basin of 0 stays light (its preimages come out nearly white); other basins use the full range
+  const v = C.shade ? (att.zero ? 0.5 + 0.5 * e : 0.25 + 0.75 * e) : (att.zero ? 0.9 : 0.85);
+  return pack(col[0] * v | 0, col[1] * v | 0, col[2] * v | 0);
+}
+function pixelJ(C, x, y) { return colorJ(C, pixelJcode(C, x, y)); }
 
 // warm, distinct colors for attracting-cycle periods (sit well against the blue escape region)
 const PERIOD_COLORS = [[232, 93, 58], [245, 170, 60], [200, 60, 130], [150, 95, 220], [240, 110, 180], [250, 220, 90],
@@ -510,39 +528,182 @@ function refit(P, force) {
   drawOverlay(P);
 }
 
-/* ---------- progressive renderer ---------- */
+/* ---------- rendering engine: parallel workers + symmetry ----------
+   The image is cut into horizontal strips that a pool of Web Workers computes at the
+   same time (one per processor core). When the view is centered on a symmetry axis,
+   only part of the image is computed and the rest is filled in by reflection:
+     parameter plane: r -> -r and r -> conj(r) give the same dynamics (up to conjugacy),
+       so the picture is symmetric left-right and top-bottom;
+     dynamical plane: z -> conj(z) is a symmetry when c is real, z -> -z when n is even.
+       These carry each basin to the basin of the reflected attractor, so the copied
+       pixels get the reflected attractor's color (e.g. red <-> green). */
+const ENG = { workers: [], parallel: true, symmetry: true, queue: [], idle: [], nextId: 1, tasks: new Map(), lastMs: { J: 0, P: 0 } };
+function computeTask(t) {
+  const fn = t.kind === "J" ? (t.mode === "code" ? pixelJcode : pixelJ) : pixelP;
+  const C = t.C, v = t.view, s = t.s, ss = t.ss;
+  const x0 = v.cx - v.hw, yTop = v.cy + v.hw, dx = 2 * v.hw / t.W, dy = 2 * v.hw / t.H;
+  const nCols = Math.ceil(t.xLimit / s), nRows = Math.ceil((t.y1 - t.y0) / s), out = new Uint32Array(nRows * nCols);
+  if (t.kind === "J") { C.px = Float64Array.from(C.px); C.py = Float64Array.from(C.py); C.pa = Int32Array.from(C.pa); }
+  for (let r = 0; r < nRows; r++) {
+    const y = t.y0 + r * s;
+    for (let c = 0; c < nCols; c++) {
+      const x = c * s;
+      if (ss === 1) { out[r * nCols + c] = fn(C, x0 + (x + s / 2) * dx, yTop - (y + s / 2) * dy); continue; }
+      let R = 0, G = 0, B = 0;
+      for (let j = 0; j < ss; j++) for (let i = 0; i < ss; i++) {
+        const col = fn(C, x0 + (x + (i + 0.5) / ss) * dx, yTop - (y + (j + 0.5) / ss) * dy);
+        R += col & 255; G += (col >>> 8) & 255; B += (col >>> 16) & 255;
+      }
+      const n2 = ss * ss;
+      out[r * nCols + c] = pack(R / n2 + 0.5 | 0, G / n2 + 0.5 | 0, B / n2 + 0.5 | 0);
+    }
+  }
+  return out;
+}
+function startWorkers() {
+  if (ENG.workers.length || typeof Worker === "undefined") return;
+  const src = `"use strict";
+let OR = 0, OI = 0;
+const pack = ${pack};
+const BLACK = ${BLACK};
+const PERIOD_COLORS = ${JSON.stringify(PERIOD_COLORS)};
+const ESC_LUT = new Uint32Array(${JSON.stringify(Array.from(ESC_LUT))});
+${step}
+${pixelJcode}
+${colorJ}
+${pixelJ}
+${pixelP}
+${computeTask}
+onmessage = (e) => { const t = e.data; const out = computeTask(t); postMessage({ id: t.id, out }, [out.buffer]); };`;
+  try {
+    const url = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
+    const n = Math.max(1, Math.min(16, (navigator.hardwareConcurrency || 4) - 1));
+    for (let i = 0; i < n; i++) {
+      const w = new Worker(url);
+      w.onmessage = (e) => { const job = ENG.tasks.get(e.data.id); ENG.tasks.delete(e.data.id); ENG.idle.push(w); if (job) job.done(e.data.out); pump(); };
+      w.onerror = () => { ENG.parallel = false; };
+      ENG.workers.push(w); ENG.idle.push(w);
+    }
+  } catch (e) { ENG.workers = []; ENG.idle = []; }
+}
+const useWorkers = () => ENG.parallel && ENG.workers.length > 0;
+function pump() {
+  while (ENG.queue.length && ENG.idle.length) {
+    const job = ENG.queue.shift();
+    if (job.pass.cancelled) { job.pass.left--; job.pass.check(); continue; }
+    const w = ENG.idle.pop(), id = ENG.nextId++;
+    ENG.tasks.set(id, job);
+    w.postMessage({ ...job.task, id });
+  }
+}
+// symmetry plan for a view: which reflections apply, and how they permute attractors
+function symmetryPlan(kind, C, view, W, H, ss, mode) {
+  const none = { list: [], halfRows: false, halfCols: false };
+  if (!ENG.symmetry) return none;
+  const onY = Math.abs(view.cy) < 1e-12 * view.hw, onX = Math.abs(view.cx) < 1e-12 * view.hw;
+  const list = [];
+  if (kind === "P") {
+    if (onY) list.push({ t: "y" });
+    if (onX) list.push({ t: "x" });
+    if (onX && onY) list.push({ t: "xy" });
+  } else {
+    if (mode !== "code") return none;                     // supersampled colors can't be permuted
+    const atts = C.atts;
+    const find = (x, y) => atts.findIndex(a => a.pts.some(p => Math.hypot(p[0] - x, p[1] - y) < 1e-6 * (1 + Math.hypot(x, y))));
+    const perm = (fx) => { const m = atts.map(a => find(...fx(a.pts[0]))); return m.every(i => i >= 0) ? m : null; };
+    const conj = Math.abs(C.ci) < 1e-15 ? perm(([x, y]) => [x, -y]) : null;
+    const rot = C.n % 2 === 0 ? perm(([x, y]) => [-x, -y]) : null;
+    if (conj && onY) list.push({ t: "y", perm: conj });
+    if (rot && onX && onY) list.push({ t: "xy", perm: rot });
+    if (conj && rot && onX && onY) list.push({ t: "x", perm: rot.map(i => conj[i]) });
+  }
+  const has = (t) => list.some(e => e.t === t);
+  return { list, halfRows: has("y") || has("xy"), halfCols: has("x") };
+}
+// Run one pass (block size s) over an image; writes colors into buf as strips arrive.
+// Returns a promise that resolves true when finished, false if cancelled.
+function runPass({ kind, C, view, W, H, s, ss = 1, buf, onStrip, pass }) {
+  const mode = kind === "J" && ss === 1 ? "code" : "color";
+  const plan = symmetryPlan(kind, C, view, W, H, ss, mode);
+  const yLimit = plan.halfRows ? Math.ceil(H / 2) : H, xLimit = plan.halfCols ? Math.ceil(W / 2) : W;
+  const nCols = Math.ceil(xLimit / s);
+  const permCode = (code, perm) => code ? (((perm[(code >>> 16) - 1] + 1) << 16) | (code & 65535)) : 0;
+  const fill = (x, y, w, h, col) => {
+    const x1 = Math.min(W, x + w), y1 = Math.min(H, y + h); x = Math.max(0, x); y = Math.max(0, y);
+    for (let yy = y; yy < y1; yy++) buf.fill(col, yy * W + x, yy * W + x1);
+  };
+  const place = (t, out) => {
+    const nRows = Math.ceil((t.y1 - t.y0) / s);
+    for (let r = 0; r < nRows; r++) {
+      const y = t.y0 + r * s;
+      for (let c = 0; c < nCols; c++) {
+        const x = c * s, val = out[r * nCols + c];
+        fill(x, y, s, s, mode === "code" ? colorJ(C, val) : val);
+        for (const e of plan.list) {
+          const col = mode === "code" ? colorJ(C, permCode(val, e.perm)) : val;
+          if (e.t === "y") fill(x, H - y - s, s, s, col);
+          else if (e.t === "x") fill(W - x - s, y, s, s, col);
+          else fill(W - x - s, H - y - s, s, s, col);
+        }
+      }
+    }
+    if (onStrip) onStrip(t.y1 / yLimit);
+  };
+  // strips of roughly equal work
+  const blockRows = Math.max(1, Math.round((ss * ss > 1 ? 4000 : 16000) / (nCols * ss * ss)));
+  const tasks = [];
+  for (let y0 = 0; y0 < yLimit; y0 += blockRows * s) tasks.push({ kind, C, view, W, H, s, ss, mode, xLimit, y0, y1: Math.min(yLimit, y0 + blockRows * s) });
+  return new Promise((resolve) => {
+    pass.left = tasks.length;
+    pass.check = () => { if (pass.left === 0) resolve(!pass.cancelled); };
+    if (!tasks.length) { resolve(true); return; }
+    if (useWorkers()) {
+      for (const task of tasks) ENG.queue.push({ pass, task, done: (out) => { pass.left--; if (!pass.cancelled) place(task, out); pass.check(); } });
+      pump();
+    } else {                                              // fallback: same tasks on the main thread
+      let i = 0;
+      const next = () => {
+        if (pass.cancelled) { pass.left = 0; resolve(false); return; }
+        const t0 = performance.now();
+        while (i < tasks.length && performance.now() - t0 < 28) { const t = tasks[i++]; place(t, computeTask({ ...t, C: t.kind === "J" ? { ...C } : C })); pass.left--; }
+        if (i < tasks.length) setTimeout(next, 0); else pass.check();
+      };
+      next();
+    }
+  });
+}
+function cancelPass(pass) {
+  if (!pass) return;
+  pass.cancelled = true;
+  const before = ENG.queue.length;
+  ENG.queue = ENG.queue.filter(j => j.pass !== pass);
+  pass.left -= before - ENG.queue.length;
+  if (pass.check) pass.check();
+}
+
+/* ---------- progressive renderer (screen) ---------- */
 function render(P, previewOnly) {
   if (P.card.classList.contains("hidden") || !P.W) return;
   const g = ++P.gen;
+  cancelPass(P.pass);
   const C = P.kind === "J" ? buildJContext() : buildPContext();
   P.ctx = C;
   if (P.kind === "J") { updateAttractorInfo(C.atts); drawOverlay(PJ); }
   updateWinLabel(P);
-  const fn = P.kind === "J" ? (S.showJ ? pixelJ : plainJ) : pixelP;
-  const passes = P.kind === "J" && !S.showJ ? [1] : previewOnly ? [5] : [4, 1];
-  let pi = 0, y = 0;
-  const W = P.W, H = P.H, buf = P.buf, v = viewOf(P);
-  const x0 = v.cx - v.hw, y0 = v.cy + v.hw, dx = 2 * v.hw / W, dy = 2 * v.hw / H;
-  const chunk = () => {
-    if (P.gen !== g) return;
-    const t0 = performance.now();
-    while (pi < passes.length) {
-      const s = passes[pi];
-      while (y < H) {
-        const wy = y0 - (y + s / 2) * dy, ymax = Math.min(H, y + s);
-        for (let x = 0; x < W; x += s) {
-          const col = fn(C, x0 + (x + s / 2) * dx, wy);
-          if (s === 1) buf[y * W + x] = col;
-          else { const xmax = Math.min(W, x + s); for (let yy = y; yy < ymax; yy++) for (let xx = x; xx < xmax; xx++) buf[yy * W + xx] = col; }
-        }
-        y += s;
-        if (performance.now() - t0 > 28) { P.bctx.putImageData(P.img, 0, 0); requestAnimationFrame(chunk); return; }
-      }
+  if (P.kind === "J" && !S.showJ) { P.buf.fill(PLAIN); P.bctx.putImageData(P.img, 0, 0); return; }
+  const v = { ...viewOf(P) }, passes = previewOnly ? [5] : [4, 1];
+  let drawQueued = false;
+  const show = () => { if (drawQueued) return; drawQueued = true; requestAnimationFrame(() => { drawQueued = false; if (P.gen === g) P.bctx.putImageData(P.img, 0, 0); }); };
+  const t0 = performance.now();
+  (async () => {
+    for (const s of passes) {
+      const pass = P.pass = {};
+      const ok = await runPass({ kind: P.kind, C, view: v, W: P.W, H: P.H, s, buf: P.buf, onStrip: show, pass });
+      if (!ok || P.gen !== g) return;
       P.bctx.putImageData(P.img, 0, 0);
-      pi++; y = 0;
     }
-  };
-  chunk();
+    if (!previewOnly) { ENG.lastMs[P.kind] = performance.now() - t0; updateWinLabel(P); }
+  })();
 }
 function renderSoon(P) {      // quick preview now, full render after a pause
   render(P, true);
@@ -751,7 +912,8 @@ function updateFormula() {
 }
 function updateWinLabel(P) {
   const v = viewOf(P);
-  P.winEl.textContent = `${S.auto[viewKey(P)] ? "auto-fit · " : ""}center ${fmtC(v.cx, v.cy)}  ±${fmt(+v.hw.toPrecision(4))}`;
+  const ms = ENG.lastMs[P.kind];
+  P.winEl.textContent = `${S.auto[viewKey(P)] ? "auto-fit · " : ""}center ${fmtC(v.cx, v.cy)}  ±${fmt(+v.hw.toPrecision(4))}${ms ? ` · ${ms < 1000 ? Math.round(ms) + " ms" : (ms / 1000).toFixed(1) + " s"}` : ""}`;
 }
 
 /* ---------- layout ---------- */
@@ -885,23 +1047,13 @@ function syncExport() {
     + ` Same window as on screen.` + (EX.size * EX.ss >= 12000 ? " This one can take several minutes." : "");
 }
 async function renderHQ(P, ss, onProgress) {
-  const C = P.kind === "J" ? buildJContext() : buildPContext(), fn = P.kind === "J" ? (S.showJ ? pixelJ : plainJ) : pixelP;
+  const C = P.kind === "J" ? buildJContext() : buildPContext();
   P.ctx = C;
-  const W = P.W, H = P.H, buf = P.buf, v = P.view;
-  const x0 = v.cx - v.hw, y0 = v.cy + v.hw, dx = 2 * v.hw / W, dy = 2 * v.hw / H, n2 = ss * ss;
-  let t0 = performance.now();
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      if (ss === 1) { buf[y * W + x] = fn(C, x0 + (x + 0.5) * dx, y0 - (y + 0.5) * dy); continue; }
-      let r = 0, g = 0, b = 0;
-      for (let j = 0; j < ss; j++) for (let i = 0; i < ss; i++) {
-        const c = fn(C, x0 + (x + (i + 0.5) / ss) * dx, y0 - (y + (j + 0.5) / ss) * dy);
-        r += c & 255; g += (c >>> 8) & 255; b += (c >>> 16) & 255;
-      }
-      buf[y * W + x] = pack(r / n2 + 0.5 | 0, g / n2 + 0.5 | 0, b / n2 + 0.5 | 0);
-    }
-    if (performance.now() - t0 > 60) { onProgress((y + 1) / H); await new Promise(r => setTimeout(r, 0)); if (EX.cancel) return false; t0 = performance.now(); }
-  }
+  if (P.kind === "J" && !S.showJ) { P.buf.fill(PLAIN); P.bctx.putImageData(P.img, 0, 0); return true; }
+  const pass = {}, poll = setInterval(() => { if (EX.cancel) cancelPass(pass); }, 100);
+  const ok = await runPass({ kind: P.kind, C, view: P.view, W: P.W, H: P.H, s: 1, ss, buf: P.buf, pass, onStrip: (f) => onProgress(Math.min(1, f)) });
+  clearInterval(poll);
+  if (!ok) return false;
   P.bctx.putImageData(P.img, 0, 0);
   return true;
 }
@@ -1122,8 +1274,21 @@ function buildFrames() {
   const mv = S.mv, M = mv.marks;
   if (M.length < 2) return null;
   const segs = pathSegments(), L = segs.reduce((a, g) => a + g.total, 0) || 1;
-  const moving = Math.max(segs.length, Math.round(mv.dur * mv.fps)), hold = Math.round(mv.hold * mv.fps), frames = [];
   const ease = (u) => mv.ease ? u * u * (3 - 2 * u) : u;
+  const frames = [];
+  if (mv.motion === "glide") {
+    // one continuous motion at constant speed along the whole path (easing only at the two ends)
+    const N = Math.max(2, Math.round(mv.dur * mv.fps));
+    const ends = []; let acc = 0; for (const g of segs) { ends.push(acc + g.total); acc += g.total; }
+    for (let k = 0; k < N; k++) {
+      let d = ease(k / (N - 1)) * L, i = 0;
+      while (i < segs.length - 1 && d > ends[i]) i++;
+      frames.push(pointAt(segs[i], d - (ends[i] - segs[i].total)));
+    }
+    return frames;
+  }
+  // stop at each mark: optional pause, optional slow-down into and out of each mark
+  const moving = Math.max(segs.length, Math.round(mv.dur * mv.fps)), hold = Math.round(mv.hold * mv.fps);
   segs.forEach((g, i) => {
     for (let h = 0; h < hold; h++) frames.push(M[i]);
     const nf = Math.max(1, Math.round(moving * g.total / L));
@@ -1181,16 +1346,15 @@ function offscreenPanel(kind, size, view) {
   P.img = P.bctx.createImageData(size, size); P.buf = new Uint32Array(P.img.data.buffer);
   return P;
 }
-async function renderFull(P) {        // complete render, yielding to the browser now and then
-  const C = P.kind === "J" ? buildJContext() : buildPContext(), fn = P.kind === "J" ? (S.showJ ? pixelJ : plainJ) : pixelP;
+async function renderFull(P) {        // complete render for a movie frame
+  const C = P.kind === "J" ? buildJContext() : buildPContext();
   P.ctx = C;
-  const W = P.W, H = P.H, buf = P.buf, v = P.view;
-  const x0 = v.cx - v.hw, y0 = v.cy + v.hw, dx = 2 * v.hw / W, dy = 2 * v.hw / H;
-  let t0 = performance.now();
-  for (let y = 0; y < H; y++) {
-    const wy = y0 - (y + 0.5) * dy;
-    for (let x = 0; x < W; x++) buf[y * W + x] = fn(C, x0 + (x + 0.5) * dx, wy);
-    if (performance.now() - t0 > 40) { await new Promise(r => setTimeout(r, 0)); if (movieCancel) return false; t0 = performance.now(); }
+  if (P.kind === "J" && !S.showJ) P.buf.fill(PLAIN);
+  else {
+    const pass = {}, poll = setInterval(() => { if (movieCancel) cancelPass(pass); }, 100);
+    const ok = await runPass({ kind: P.kind, C, view: P.view, W: P.W, H: P.H, s: 1, buf: P.buf, pass });
+    clearInterval(poll);
+    if (!ok) return false;
   }
   P.bctx.putImageData(P.img, 0, 0);
   drawOverlay(P);
@@ -1200,12 +1364,83 @@ function pickMime() {
   const opts = ["video/mp4;codecs=avc1.640028", "video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
   return opts.find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || null;
 }
+/* ---------- frame-exact MP4: encode every frame with WebCodecs, then write the MP4 file ourselves ---------- */
+async function makeExactEncoder(W, H, fps) {
+  if (!window.VideoEncoder || !window.VideoFrame) return null;
+  const bitrate = Math.min(50e6, Math.max(12e6, Math.round(W * H * fps * 0.5)));
+  let config = null;
+  for (const codec of ["avc1.640033", "avc1.4d0033", "avc1.640028", "avc1.42e01f"]) {
+    const c = { codec, width: W, height: H, bitrate, framerate: fps, avc: { format: "avc" } };
+    try { if ((await VideoEncoder.isConfigSupported(c)).supported) { config = c; break; } } catch (e) { }
+  }
+  if (!config) return null;
+  const samples = []; let desc = null, err = null;
+  const encoder = new VideoEncoder({
+    output: (chunk, meta) => {
+      const d = meta && meta.decoderConfig && meta.decoderConfig.description;
+      if (d && !desc) desc = d instanceof ArrayBuffer ? new Uint8Array(d.slice(0)) : new Uint8Array(d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength));
+      const data = new Uint8Array(chunk.byteLength); chunk.copyTo(data);
+      samples.push({ data, key: chunk.type === "key", ts: chunk.timestamp });
+    },
+    error: (e) => { err = e; },
+  });
+  encoder.configure(config);
+  const us = 1e6 / fps, gop = Math.max(1, Math.round(fps * 2));
+  return {
+    async add(canvas, i) {
+      if (err) throw err;
+      while (encoder.encodeQueueSize > 4) await new Promise(r => setTimeout(r, 5));
+      const f = new VideoFrame(canvas, { timestamp: Math.round(i * us), duration: Math.round(us) });
+      encoder.encode(f, { keyFrame: i % gop === 0 }); f.close();
+    },
+    async finish() {
+      await encoder.flush(); encoder.close();
+      if (err) throw err;
+      if (!desc || !samples.length) throw "the video encoder returned no data";
+      for (let i = 1; i < samples.length; i++) if (samples[i].ts <= samples[i - 1].ts) throw "frames came back out of order";
+      return muxMP4(samples, desc, W, H, fps);
+    },
+    abort() { try { encoder.close(); } catch (e) { } },
+  };
+}
+function muxMP4(samples, avcC, W, H, fps) {
+  const u32 = (n) => new Uint8Array([(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]);
+  const u16 = (n) => new Uint8Array([(n >>> 8) & 255, n & 255]);
+  const str = (t) => new Uint8Array([...t].map(ch => ch.charCodeAt(0)));
+  const zeros = (k) => new Uint8Array(k);
+  const cat = (parts) => { let n = 0; for (const p of parts) n += p.length; const o = new Uint8Array(n); let i = 0; for (const p of parts) { o.set(p, i); i += p.length; } return o; };
+  const box = (type, ...parts) => { const body = cat(parts); return cat([u32(body.length + 8), str(type), body]); };
+  const matrix = cat([0x00010000, 0, 0, 0, 0x00010000, 0, 0, 0, 0x40000000].map(u32));
+  const N = samples.length, T = Math.round(fps * 1000), delta = 1000, durT = N * delta, durMs = Math.round(N * 1000 / fps);
+  const keys = samples.map((s, i) => s.key ? i + 1 : 0).filter(Boolean);
+  const moov = (offset) => box("moov",
+    box("mvhd", u32(0), u32(0), u32(0), u32(1000), u32(durMs), u32(0x00010000), u16(0x0100), zeros(10), matrix, zeros(24), u32(2)),
+    box("trak",
+      box("tkhd", u32(3), u32(0), u32(0), u32(1), u32(0), u32(durMs), zeros(8), u16(0), u16(0), u16(0), u16(0), matrix, u32(W * 65536), u32(H * 65536)),
+      box("mdia",
+        box("mdhd", u32(0), u32(0), u32(0), u32(T), u32(durT), u16(0x55c4), u16(0)),
+        box("hdlr", u32(0), u32(0), str("vide"), zeros(12), str("VideoHandler"), zeros(1)),
+        box("minf",
+          box("vmhd", u32(1), zeros(8)),
+          box("dinf", box("dref", u32(0), u32(1), box("url ", u32(1)))),
+          box("stbl",
+            box("stsd", u32(0), u32(1),
+              box("avc1", zeros(6), u16(1), zeros(16), u16(W), u16(H), u32(0x00480000), u32(0x00480000), u32(0), u16(1), zeros(32), u16(0x0018), u16(0xffff), box("avcC", avcC))),
+            box("stts", u32(0), u32(1), u32(N), u32(delta)),
+            box("stss", u32(0), u32(keys.length), ...keys.map(u32)),
+            box("stsc", u32(0), u32(1), u32(1), u32(N), u32(1)),
+            box("stsz", u32(0), u32(0), u32(N), ...samples.map(s => u32(s.data.length))),
+            box("stco", u32(0), u32(1), u32(offset)))))));
+  const ftyp = box("ftyp", str("isom"), u32(512), str("isom"), str("iso2"), str("avc1"), str("mp41"));
+  const offset = ftyp.length + moov(0).length + 8;
+  const dataLen = samples.reduce((a, s) => a + s.data.length, 0);
+  return new Blob([ftyp, moov(offset), u32(dataLen + 8), str("mdat"), ...samples.map(s => s.data)], { type: "video/mp4" });
+}
+
 async function makeMovie() {
   if (movieBusy) { movieCancel = true; return; }
   const frames = buildFrames();
   if (!frames) { setStatus("Mark at least two points first."); return; }
-  const mime = pickMime();
-  if (!mime) { setStatus("This browser can't record video (no MediaRecorder support)."); return; }
   stopPreview();
   movieBusy = true; movieCancel = false;
   const btn = document.getElementById("mvMake"); btn.textContent = "Cancel";
@@ -1214,7 +1449,11 @@ async function makeMovie() {
   const mv = S.mv, size = mv.size, both = mv.panels === "both";
   const out = document.createElement("canvas"); out.width = both ? 2 * size : size; out.height = size;
   const oc = out.getContext("2d");
+  let enc = null;
   try {
+    enc = await makeExactEncoder(out.width, out.height, mv.fps);
+    const mime = enc ? "video/mp4" : pickMime();
+    if (!mime) throw "this browser can't make videos";
     // Julia window for the whole movie
     let jview = { ...S.views.J };
     if (mv.win === "path") {
@@ -1248,12 +1487,17 @@ async function makeMovie() {
         oc.fillStyle = "rgba(0,0,0,0.55)"; oc.fillRect(jx + fs * 0.5, size - fs * 2.1, w + fs, fs * 1.6);
         oc.fillStyle = "#fff"; oc.fillText(txt, jx + fs, size - fs * 0.75);
       }
-      blobs.push(await new Promise(r => out.toBlob(r, "image/jpeg", 0.93)));
+      if (enc) await enc.add(out, i);
+      else blobs.push(await new Promise(r => out.toBlob(r, "image/jpeg", 0.93)));
       const el = (performance.now() - t0) / 1000, left = el / (i + 1) * (frames.length - i - 1);
       setStatus(`Rendering frame ${i + 1} of ${frames.length} · about ${Math.ceil(left)} s left`);
     }
-    setStatus(`Recording the video (takes ${(frames.length / mv.fps).toFixed(1)} s; keep this tab in front)…`);
-    const video = await recordFrames(blobs, mv.fps, out.width, out.height, mime);
+    let video;
+    if (enc) { setStatus("Finishing the MP4…"); video = await enc.finish(); enc = null; }
+    else {
+      setStatus(`Recording the video (takes ${(frames.length / mv.fps).toFixed(1)} s; keep this tab in front)…`);
+      video = await recordFrames(blobs, mv.fps, out.width, out.height, mime);
+    }
     const ext = mime.startsWith("video/mp4") ? "mp4" : "webm";
     const a = document.createElement("a"); a.href = URL.createObjectURL(video);
     a.download = `circle-inversion_${S.family}_n${S.n}_${frames.length}frames.${ext}`; a.click();
@@ -1262,6 +1506,7 @@ async function makeMovie() {
   } catch (e) {
     setStatus(e === "cancel" ? "Cancelled." : "Something went wrong: " + e);
   } finally {
+    if (enc) enc.abort();
     S.pRe = saved.pRe; S.pIm = saved.pIm; S.orbit = saved.orbit;
     movieBusy = false; btn.textContent = "Make movie";
     updateFormula(); renderAll();
@@ -1302,7 +1547,13 @@ function bindMovieControls() {
     el.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; mv[key] = num ? +b.dataset.v : b.dataset.v; sync(); drawOverlay(PP); });
     sync();
   };
-  segMv("mvPath", "path"); segMv("mvSize", "size", true); segMv("mvPanels", "panels"); segMv("mvWin", "win");
+  segMv("mvPath", "path"); segMv("mvMotion", "motion");
+  const syncMotion = () => {
+    const glide = mv.motion === "glide";
+    $("mvHoldRow").style.display = glide ? "none" : "";
+    $("mvEaseLab").textContent = glide ? "Ease in at the start and out at the end" : "Slow down into and out of each mark";
+  };
+  $("mvMotion").addEventListener("click", syncMotion); syncMotion(); segMv("mvSize", "size", true); segMv("mvPanels", "panels"); segMv("mvWin", "win");
   for (const [id, k] of [["mvLoop", "loop"], ["mvEase", "ease"], ["mvLabel", "label"]]) {
     $(id).checked = mv[k]; $(id).addEventListener("change", () => { mv[k] = $(id).checked; drawOverlay(PP); });
   }
@@ -1331,6 +1582,15 @@ document.querySelectorAll("details[data-k]").forEach(d => {
 bindControls();
 bindMovieControls();
 bindExport();
+startWorkers();
+(() => {
+  const $ = (id) => document.getElementById(id);
+  $("engCores").textContent = ENG.workers.length ? `(${ENG.workers.length} workers)` : "(not available in this browser)";
+  $("engPar").checked = useWorkers(); $("engPar").disabled = !ENG.workers.length;
+  $("engSym").checked = ENG.symmetry;
+  $("engPar").addEventListener("change", () => { ENG.parallel = $("engPar").checked; renderAll(); });
+  $("engSym").addEventListener("change", () => { ENG.symmetry = $("engSym").checked; renderAll(); });
+})();
 updateFormula();
 attachMouse(PJ); attachMouse(PP);
 refit(PP); refit(PJ);
