@@ -90,6 +90,10 @@
   .btn:disabled { opacity: .5; cursor: default; }
   select { width: 100%; min-width: 0; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 4px 6px; font: inherit; }
   select:focus { outline: none; border-color: var(--accent); }
+  .sw.pick { cursor: pointer; width: 13px; height: 13px; }
+  .sw.pick:hover { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .key a.resetcol { color: var(--muted); font-size: 11px; text-decoration: underline dotted; }
+  .key a.resetcol:hover { color: var(--text); }
 </style>
 </head>
 <body data-family="circle">
@@ -361,7 +365,7 @@ function findAttractors() {
   const n = deg(), anti = S.family === "anti", [cr, ci] = paramC(), fam = FAMCODE();
   const atts = [];
   const zeroAttracting = !isPoly() && (n >= 3 || Math.hypot(cr, ci) < 1);
-  if (zeroAttracting) atts.push({ zero: true, period: 1, pts: [[0, 0]], crit: [], color: ZERO_COLOR });
+  if (zeroAttracting) atts.push({ zero: true, period: 1, pts: [[0, 0]], crit: [], color: PAL.zero, slot: "zero" });
   if (isPoly()) atts.push({ inf: true, lut: true, period: 1, pts: [], crit: [], color: [255, 246, 214] });
   const crit = critPts();
   crit.forEach((c0, k) => {
@@ -386,8 +390,8 @@ function findAttractors() {
     else atts.push({ zero: false, period: p, pts, crit: [k], color: null });
   });
   let ci2 = 0;
-  for (const a of atts) if (!a.zero && !a.inf) a.color = CYCLE_COLORS[ci2++ % CYCLE_COLORS.length];
-  if (ci2 === 1) atts.find(a => !a.zero && !a.inf).color = isPoly() ? POLY_SINGLE : SINGLE_COLOR;
+  for (const a of atts) if (!a.zero && !a.inf) { const k = ci2++ % PAL.cycles.length; a.color = PAL.cycles[k]; a.slot = "cycle:" + k; }
+  if (ci2 === 1) { const a = atts.find(a => !a.zero && !a.inf); a.color = PAL.single; a.slot = "single"; }
   // the basin of 0 (circle family, when nothing else attracts) and the basin of infinity (polynomials)
   // are shaded with the blue escape palette instead of a flat color
   if (atts.length === 1 && atts[0].zero) atts[0].lut = true;
@@ -425,13 +429,14 @@ function buildJContext() {
   const infIdx = atts.findIndex(a => a.inf);
   return { atts, px: Float64Array.from(ptsX), py: Float64Array.from(ptsY), pa: Int32Array.from(ptsA),
     cr, ci, n: deg(), anti: S.family === "anti", fam: FAMCODE(), maxIter: S.jIter, tol2: S.tol * S.tol, shade: S.shade,
-    escR2: isPoly() ? Math.max(1e6, 4 * (cr * cr + ci * ci)) : 0, infIdx,
+    escR2: isPoly() ? Math.max(1e6, 4 * (cr * cr + ci * ci)) : 0, infIdx, lut: PAL.lut, black: packC(PAL.black),
     onlyZero: atts.length === 1 && atts[0].zero };
 }
 function buildPContext() {
   const c0 = critPts()[0];
   return { c0x: c0[0], c0y: c0[1], n: deg(), anti: S.family === "anti", fam: FAMCODE(), maxIter: S.pIter, tol2: S.tol * S.tol,
-    coord: isPoly() ? "c" : S.coord, mode: S.pMode, escR2: 1e6 };
+    coord: isPoly() ? "c" : S.coord, mode: S.pMode, escR2: 1e6,
+    lut: PAL.lut, black: packC(PAL.pblack), none: packC(PAL.pnone), periods: PAL.periods };
 }
 
 const pack = (r, g, b) => (255 << 24) | (b << 16) | (g << 8) | r;   // little-endian RGBA
@@ -477,10 +482,10 @@ function pixelJcode(C, x, y) {
   return 0;
 }
 function colorJ(C, code) {
-  if (!code) return BLACK;
+  if (!code) return C.black;
   const q = code & 65535;
   const att = C.atts[(code >>> 16) - 1];
-  if (att.lut) return ESC_LUT[q];
+  if (att.lut) return C.lut[q];
   const col = att.color, e = q / 65535;
   // basin of 0 stays light (its preimages come out nearly white); other basins use the full range
   const v = C.shade ? (att.zero ? 0.5 + 0.5 * e : 0.25 + 0.75 * e) : (att.zero ? 0.9 : 0.85);
@@ -503,12 +508,65 @@ const ESC_LUT = (() => {
   }
   return lut;
 })();
+/* ---------- colors you can change (click a swatch in a color key) ---------- */
+const packC = (c) => pack(c[0], c[1], c[2]);
+const mixC = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+const hexC = (c) => "#" + c.map(v => v.toString(16).padStart(2, "0")).join("");
+const fromHex = (h) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+function makeLUT(stops) {
+  const lut = new Uint32Array(1024);
+  for (let i = 0; i < 1024; i++) {
+    const t = i / 1023; let k = 0;
+    while (k < stops.length - 2 && t > stops[k + 1][0]) k++;
+    const [t0, c0] = stops[k], [t1, c1] = stops[k + 1], u = (t - t0) / (t1 - t0);
+    lut[i] = packC(mixC(c0, c1, u));
+  }
+  return lut;
+}
+// an escape gradient built around one chosen color: dark -> that color -> pale
+function stopsFrom(c) { return [[0, mixC(c, [0, 0, 0], 0.82)], [0.3, mixC(c, [0, 0, 0], 0.45)], [0.55, c], [0.78, mixC(c, [255, 255, 255], 0.5)], [1, mixC(c, [255, 246, 214], 0.9)]]; }
+const PAL_DEFAULT = () => ({
+  esc: null,                                     // null = the original navy -> teal -> cream gradient
+  zero: [240, 240, 240], single: isPoly() ? [226, 148, 62] : [52, 104, 186],
+  cycles: [[228, 45, 45], [45, 85, 235], [35, 185, 70], [185, 60, 205], [35, 190, 205], [225, 195, 40],
+    [240, 135, 35], [130, 95, 235], [235, 90, 160], [120, 200, 60], [60, 140, 200], [200, 120, 80]],
+  black: [0, 0, 0], pblack: [0, 0, 0], pnone: [28, 28, 32],
+  critLine: [255, 255, 255], orbitLine: [255, 230, 90],
+  periods: PERIOD_COLORS.map(c => c.slice()),
+});
+const PAL = PAL_DEFAULT();
+function palStore() { return "cde-colors-" + (isPoly() ? "poly" : "circle"); }
+function refreshPalette() {
+  PAL.lut = PAL.esc ? makeLUT(stopsFrom(PAL.esc)) : ESC_LUT;
+  PAL.gradCss = "linear-gradient(90deg," + (PAL.esc ? stopsFrom(PAL.esc) : ESC_STOPS).map(([, c]) => hexC(c)).join(",") + ")";
+}
+function loadPalette() {
+  Object.assign(PAL, PAL_DEFAULT());
+  try { const saved = JSON.parse(localStorage.getItem(palStore()) || "null"); if (saved) for (const k of Object.keys(saved)) if (k in PAL) PAL[k] = saved[k]; } catch (e) { }
+  refreshPalette();
+}
+function savePalette() {
+  const { lut, gradCss, ...keep } = PAL;
+  try { localStorage.setItem(palStore(), JSON.stringify(keep)); } catch (e) { }
+}
+// the color a key swatch stands for, as [get, set]
+function palSlot(id) {
+  const [k, i] = id.split(":");
+  if (k === "esc") return [() => PAL.esc || [35, 140, 190], (c) => { PAL.esc = c; }];
+  if (k === "cycle" || k === "period") { const arr = k === "cycle" ? PAL.cycles : PAL.periods; return [() => arr[+i], (c) => { arr[+i] = c; }]; }
+  return [() => PAL[k], (c) => { PAL[k] = c; }];
+}
+// a light line gets a dark outline and a dark line a light one, so either shows on any background
+const outlineFor = (c) => (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) > 140 ? "rgba(0,0,0,0.75)" : "rgba(255,255,255,0.8)";
+const rgbaC = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+const swatch = (css, slot) => `<span class="sw${slot ? " pick" : ""}" ${slot ? `data-col="${slot}" title="Click to change this color"` : ""} style="background:${css}"></span>`;
+
 function pixelP(C, a, b) {
   let cr, ci;
   const fam = C.fam;
   if (fam === 1) { cr = a; ci = b; }
   else if (C.coord === "r") { cr = a * a - b * b; ci = 2 * a * b; }
-  else { const m = a * a + b * b; if (m < 1e-24) return BLACK; const ir = a / m, ii = -b / m; cr = ir * ir - ii * ii; ci = 2 * ir * ii; }
+  else { const m = a * a + b * b; if (m < 1e-24) return C.black; const ir = a / m, ii = -b / m; cr = ir * ir - ii * ii; ci = 2 * ir * ii; }
   let x = C.c0x, y = C.c0y;
   const n = C.n, anti = C.anti;
   for (let i = 1; i <= C.maxIter; i++) {
@@ -517,7 +575,7 @@ function pixelP(C, a, b) {
       const m = x * x + y * y;
       if (m > C.escR2) {
         const nu = Math.max(0, i - Math.log(Math.log(m) / Math.log(C.escR2)) / Math.log(n));
-        return ESC_LUT[Math.min(1023, (1 - Math.exp(-nu / 8)) * 1023 | 0)];
+        return C.lut[Math.min(1023, (1 - Math.exp(-nu / 8)) * 1023 | 0)];
       }
       continue;
     }
@@ -525,19 +583,19 @@ function pixelP(C, a, b) {
       // smooth (fractional) capture time, using the superattracting rate at 0
       const ratio = Math.log(x * x + y * y + 1e-300) / Math.log(C.tol2);
       const sm = Math.max(0, i - Math.log(Math.max(1, ratio)) / Math.log(Math.max(2, n - 1)));
-      return ESC_LUT[Math.min(1023, (1 - Math.exp(-sm / 6)) * 1023 | 0)];
+      return C.lut[Math.min(1023, (1 - Math.exp(-sm / 6)) * 1023 | 0)];
     }
   }
-  if (C.mode !== "period") return BLACK;
+  if (C.mode !== "period") return C.black;
   const x0 = x, y0 = y, sc = 1e-6 * (1 + Math.hypot(x0, y0));
   for (let q = 1; q <= 48; q++) {
     step(x, y, cr, ci, n, anti, fam); x = OR; y = OI;
     if (Math.abs(x - x0) + Math.abs(y - y0) < sc) {
-      const col = PERIOD_COLORS[(q - 1) % PERIOD_COLORS.length];
+      const col = C.periods[(q - 1) % C.periods.length];
       return pack(col[0], col[1], col[2]);
     }
   }
-  return pack(28, 28, 32);
+  return C.none;
 }
 
 /* ---------- automatic window fitting ----------
@@ -602,7 +660,7 @@ function fitPpoly() {
 function fitP() {
   if (isPoly()) return fitPpoly();
   const C = buildPContext(); C.mode = "classic";
-  const esc = (a, b) => pixelP(C, a, b) !== BLACK;
+  const esc = (a, b) => pixelP(C, a, b) !== C.black;
   const status = (rho) => { let e = 0; for (let a = 0; a < 360; a++) { const t = 2 * Math.PI * (a + 0.5) / 360; if (esc(rho * Math.cos(t), rho * Math.sin(t))) e++; } return e; };
   const outerEsc = status(60) > 180;          // which set reaches infinity?
   for (let rho = 60; rho > 0.02; rho *= 0.96) {
@@ -853,15 +911,23 @@ function drawOverlay(P) {
   }
   const C = P.ctx;
   if (S.ov.critOrb && C) {
-    const crit = critPts();
-    c.save(); c.lineWidth = 1 * R;
-    crit.forEach((p, k) => {
+    // white line with a dark outline shows on any background; each iterate is a dot in its attractor's color
+    c.save(); c.lineJoin = "round"; c.lineCap = "round";
+    critPts().forEach((p, k) => {
       const att = C.atts.find(a => a.crit.includes(k));
-      const col = att ? att.color : [255, 255, 255];
-      c.strokeStyle = `rgba(${col[0]},${col[1]},${col[2]},0.9)`;
-      let x = p[0], y = p[1]; c.beginPath(); c.moveTo(...toPix(P, x, y));
-      for (let i = 0; i < 40; i++) { step(x, y, C.cr, C.ci, n, C.anti, C.fam); x = OR; y = OI; if (x * x + y * y > 1e8) break; c.lineTo(...toPix(P, x, y)); }
-      c.stroke();
+      const col = att && !att.lut ? att.color : null;
+      const pts = [toPix(P, p[0], p[1])];
+      let x = p[0], y = p[1];
+      for (let i = 0; i < 40; i++) { step(x, y, C.cr, C.ci, n, C.anti, C.fam); x = OR; y = OI; if (x * x + y * y > 1e8) break; pts.push(toPix(P, x, y)); }
+      const path = () => { c.beginPath(); pts.forEach((q, i) => i ? c.lineTo(...q) : c.moveTo(...q)); };
+      path(); c.lineWidth = 3.2 * R; c.strokeStyle = outlineFor(PAL.critLine); c.stroke();
+      path(); c.lineWidth = 1.4 * R; c.strokeStyle = rgbaC(PAL.critLine, 0.95); c.stroke();
+      c.lineWidth = 1.2 * R;
+      pts.forEach(([qx, qy], i) => {
+        if (i === 0) return;
+        dot(c, qx, qy, 3.4 * R, null, outlineFor(PAL.critLine));
+        dot(c, qx, qy, 2.6 * R, col ? `rgb(${col})` : hexC(PAL.critLine), hexC(PAL.critLine));
+      });
     });
     c.restore();
   }
@@ -887,11 +953,14 @@ function drawOverlay(P) {
     const stepping = S.orbStep !== null;
     if (stepping) pts = pts.slice(0, Math.min(S.orbStep, pts.length - 1) + 1);
     const q = pts.map(p => toPix(P, p[0], p[1])), k = q.length - 1;
-    c.save(); c.lineWidth = 1.2 * R; c.strokeStyle = "rgba(255,230,90,0.85)";
-    c.beginPath(); q.forEach((p, i) => i ? c.lineTo(...p) : c.moveTo(...p)); c.stroke();
+    const oc = PAL.orbitLine, arrow = hexC(mixC(oc, [255, 120, 0], 0.35)), ocHex = hexC(oc);
+    c.save(); c.lineJoin = "round";
+    c.beginPath(); q.forEach((p, i) => i ? c.lineTo(...p) : c.moveTo(...p));
+    c.lineWidth = 2.8 * R; c.strokeStyle = outlineFor(oc).replace("0.75", "0.45"); c.stroke();
+    c.lineWidth = 1.2 * R; c.strokeStyle = rgbaC(oc, 0.9); c.stroke();
     if (stepping && k > 0) {                 // the newest step as a bold arrow
       const [x0, y0] = q[k - 1], [x1, y1] = q[k], ang = Math.atan2(y1 - y0, x1 - x0), len = Math.hypot(x1 - x0, y1 - y0);
-      c.lineWidth = 2.5 * R; c.strokeStyle = "#ffb43a"; c.fillStyle = "#ffb43a";
+      c.lineWidth = 2.5 * R; c.strokeStyle = arrow; c.fillStyle = arrow;
       const back = Math.min(len, 9 * R), ex = x1 - Math.cos(ang) * 7 * R, ey = y1 - Math.sin(ang) * 7 * R;
       line(c, x0, y0, ex, ey);
       if (len > 10 * R) { c.beginPath(); c.moveTo(ex + Math.cos(ang) * 1 * R, ey + Math.sin(ang) * 1 * R);
@@ -899,13 +968,13 @@ function drawOverlay(P) {
         c.lineTo(ex - Math.cos(ang + 0.45) * back, ey - Math.sin(ang + 0.45) * back); c.closePath(); c.fill(); }
     }
     c.lineWidth = 1.2 * R;
-    q.forEach(([x, y], i) => dot(c, x, y, (i ? 2.5 : 6) * R, i ? "#ffe65a" : "#fff", "#000"));
+    q.forEach(([x, y], i) => dot(c, x, y, (i ? 2.5 : 6) * R, i ? ocHex : "#fff", "#000"));
     if (stepping && k > 0) {
       const [x, y] = q[k];
-      c.lineWidth = 2 * R; dot(c, x, y, 7 * R, null, "#000"); dot(c, x, y, 6 * R, null, "#ffb43a");
+      c.lineWidth = 2 * R; dot(c, x, y, 7 * R, null, "#000"); dot(c, x, y, 6 * R, null, arrow);
       c.font = `600 ${12 * R}px -apple-system, Helvetica, Arial, sans-serif`; c.textBaseline = "bottom";
       const lab = "z" + sub(k); c.lineWidth = 3 * R; c.strokeStyle = "rgba(0,0,0,0.75)";
-      c.strokeText(lab, x + 8 * R, y - 6 * R); c.fillStyle = "#ffe65a"; c.fillText(lab, x + 8 * R, y - 6 * R);
+      c.strokeText(lab, x + 8 * R, y - 6 * R); c.fillStyle = ocHex; c.fillText(lab, x + 8 * R, y - 6 * R);
     }
     c.restore();
   }
@@ -963,26 +1032,27 @@ function orbitStep(cmd) {
 
 /* ---------- info panels ---------- */
 const ordinal = (k) => k + ((k % 100 >= 11 && k % 100 <= 13) ? "th" : ({ 1: "st", 2: "nd", 3: "rd" }[k % 10] || "th"));
+const lineItems = () => (S.ov.critOrb ? `<span class="it">${swatch(hexC(PAL.critLine), "critLine")}Critical orbit lines</span>` : "")
+  + (S.ov.orbit ? `<span class="it">${swatch(hexC(PAL.orbitLine), "orbitLine")}Orbit line</span>` : "");
+const RESET_LINK = `<span class="it"><a href="#" class="resetcol" title="Back to the original colors">Reset colors</a></span>`;
 function updateAttractorInfo(atts) {
   const el = document.getElementById("attractors");
   if (!showJulia()) { el.innerHTML = `<span class="it">Julia set hidden: ${S.ov.circles ? `the ${S.n} circles have radius |r| and are centered at the ${ordinal(S.n)} roots of unity.` : "turn on Circles to see the circles."}</span>`; return; }
   const names = (a) => !a.crit.length ? "" : isPoly() ? " ← critical orbit" : " ← " + a.crit.map(k => "c" + sub(k + 1)).join(", ");
-  const grad = "linear-gradient(90deg,#0a1434,#1c408c,#238cbe,#78d7c8,#fff6d6)";
-  const sw = (col) => `<span class="sw" style="background:${col}"></span>`;
   if (atts.length === 1 && atts[0].zero) {
-    el.innerHTML = `<span class="it">${sw("linear-gradient(90deg,#0a1434,#1c408c,#238cbe,#78d7c8,#fff6d6)")}All critical orbits → 0: navy = falls in fast, pale = slow</span>`
-      + `<span class="it">${sw("#000")}Julia set / not captured</span>`;
+    el.innerHTML = `<span class="it">${swatch(PAL.gradCss, "esc")}All critical orbits → 0: dark = falls in fast, pale = slow</span>`
+      + `<span class="it">${swatch(hexC(PAL.black), "black")}Julia set / not captured</span>` + lineItems() + RESET_LINK;
     return;
   }
   const items = atts.map(a => {
-    if (a.inf) return `<span class="it">${sw(grad)}Escapes to ∞ (navy = fast, pale = slow)${a.crit.length ? " ← critical orbit" : ""}</span>`;
+    if (a.inf) return `<span class="it">${swatch(PAL.gradCss, "esc")}Escapes to ∞ (dark = fast, pale = slow)${a.crit.length ? " ← critical orbit" : ""}</span>`;
     const what = a.zero ? "0 (superattracting)" : (a.period === 1 ? `Fixed point ${fmtC(+a.pts[0][0].toFixed(4), +a.pts[0][1].toFixed(4))}` : `Period-${a.period} cycle`);
-    return `<span class="it" title="${a.zero ? "" : "near " + fmtC(a.pts[0][0], a.pts[0][1])}">${sw(`rgb(${a.color})`)}${what}${names(a)}</span>`;
+    return `<span class="it" title="${a.zero ? "" : "near " + fmtC(a.pts[0][0], a.pts[0][1])}">${swatch(hexC(a.color), a.slot)}${what}${names(a)}</span>`;
   });
   const used = new Set(atts.flatMap(a => a.crit));
   const lost = critPts().map((_, k) => k).filter(k => !used.has(k));
-  items.push(`<span class="it">${sw("#000")}${lost.length ? (isPoly() ? "No attracting cycle found for the critical orbit" : "No cycle found for " + lost.map(k => "c" + sub(k + 1)).join(", ")) : (isPoly() ? "Julia set / not captured" : "Not captured")}</span>`);
-  el.innerHTML = items.join("");
+  items.push(`<span class="it">${swatch(hexC(PAL.black), "black")}${lost.length ? (isPoly() ? "No attracting cycle found for the critical orbit" : "No cycle found for " + lost.map(k => "c" + sub(k + 1)).join(", ")) : (isPoly() ? "Julia set / not captured" : "Not captured")}</span>`);
+  el.innerHTML = items.join("") + lineItems() + RESET_LINK;
 }
 const sub = (k) => String(k).split("").map(d => "₀₁₂₃₄₅₆₇₈₉"[+d]).join("");
 
@@ -1018,12 +1088,12 @@ function updateFormula() {
   }
   $("titleP").textContent = `Parameter plane (${L})`;
   $("titleJ").textContent = `Dynamical plane, ${L} = ${fmtC(S.pRe, S.pIm)}`;
-  const grad = `<span class="sw" style="background:linear-gradient(90deg,#0a1434,#1c408c,#238cbe,#78d7c8,#fff6d6)"></span>`;
-  $("pLegend").innerHTML = `<span class="it">${grad}${poly ? "Critical orbit escapes" : "Critical orbit → 0"} (navy = fast, pale = slow)</span>`
+  $("pLegend").innerHTML = `<span class="it">${swatch(PAL.gradCss, "esc")}${poly ? "Critical orbit escapes" : "Critical orbit → 0"} (dark = fast, pale = slow)</span>`
     + (S.pMode === "classic"
-      ? `<span class="it"><span class="sw" style="background:#000"></span>${poly ? "Bounded critical orbit (connected Julia set)" : "Does not go to 0"}</span>`
-      : `<span class="it">Attracting cycle of period:</span>` + PERIOD_COLORS.slice(0, 8).map((c, i) => `<span class="it"><span class="sw" style="background:rgb(${c})"></span>${i + 1}</span>`).join("")
-        + `<span class="it"><span class="sw" style="background:#1c1c20"></span>none found</span>`);
+      ? `<span class="it">${swatch(hexC(PAL.pblack), "pblack")}${poly ? "Bounded critical orbit (connected Julia set)" : "Does not go to 0"}</span>`
+      : `<span class="it">Attracting cycle of period:</span>` + PAL.periods.slice(0, 8).map((c, i) => `<span class="it">${swatch(hexC(c), "period:" + i)}${i + 1}</span>`).join("")
+        + `<span class="it">${swatch(hexC(PAL.pnone), "pnone")}none found</span>`)
+    + RESET_LINK;
 }
 function updateWinLabel(P) {
   const v = viewOf(P);
@@ -1213,6 +1283,32 @@ function exportName(P, suffix) {
   const L = isPoly() ? "c" : S.coord === "r" ? "r" : "lambda";
   return `${P.kind === "J" ? "julia" : "parameter"}_${familyName(true)}${P.kind === "J" ? `_${L}${fmt(S.pRe)}${S.pIm < 0 ? "-" : "+"}${fmt(Math.abs(S.pIm))}i` : `_${L}plane`}${suffix || ""}.png`;
 }
+/* ---------- color picker: click a swatch in a key ---------- */
+function bindColorPicker() {
+  const pick = document.createElement("input");
+  pick.type = "color"; pick.style.cssText = "position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;";
+  document.body.appendChild(pick);
+  let slot = null, queued = false;
+  const redraw = () => {
+    if (queued) return; queued = true;
+    requestAnimationFrame(() => { queued = false; refreshPalette(); updateFormula(); render(PP, false); render(PJ, false); });
+  };
+  pick.addEventListener("input", () => {
+    if (!slot) return;
+    palSlot(slot)[1](fromHex(pick.value));
+    if (slot === "critLine" || slot === "orbitLine") { drawOverlay(PJ); if (PJ.ctx) updateAttractorInfo(PJ.ctx.atts); return; }
+    redraw();
+  });
+  pick.addEventListener("change", () => { savePalette(); });
+  for (const id of ["attractors", "pLegend"]) document.getElementById(id).addEventListener("click", (e) => {
+    if (e.target.closest(".resetcol")) { e.preventDefault(); try { localStorage.removeItem(palStore()); } catch (err) { } loadPalette(); updateFormula(); renderAll(); return; }
+    const sw = e.target.closest(".sw.pick"); if (!sw) return;
+    slot = sw.dataset.col;
+    const r = sw.getBoundingClientRect(); pick.style.left = r.left + "px"; pick.style.top = r.bottom + "px";
+    pick.value = hexC(palSlot(slot)[0]());
+    pick.click();
+  });
+}
 function bindExport() {
   const $ = (id) => document.getElementById(id);
   $("exSize").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && !EX.busy) { EX.size = +b.dataset.v; syncExport(); } });
@@ -1340,7 +1436,7 @@ function bindControls() {
   const ovMap = { ovOrbit: "orbit", ovCircles: "circles", ovCrit: "crit", ovCritOrb: "critOrb", ovCycles: "cycles", ovAxes: "axes" };
   for (const [id, k] of Object.entries(ovMap)) {
     $(id).checked = S.ov[k];
-    $(id).addEventListener("change", () => { S.ov[k] = $(id).checked; drawOverlay(PJ); drawOverlay(PP); updateOrbitList(); if (!S.showJ && PJ.ctx) updateAttractorInfo(PJ.ctx.atts); });
+    $(id).addEventListener("change", () => { S.ov[k] = $(id).checked; drawOverlay(PJ); drawOverlay(PP); updateOrbitList(); if (PJ.ctx) updateAttractorInfo(PJ.ctx.atts); });
   }
   $("orbN").value = S.orbN;
   $("orbN").addEventListener("change", () => { const v = Math.round(+$("orbN").value); if (v > 0) { S.orbN = v; drawOverlay(PJ); updateOrbitList(); } });
@@ -1703,6 +1799,7 @@ function bindMovieControls() {
 // This page shows one family (set on <body data-family>); the same code serves both explorer pages.
 S.fam = document.body.dataset.family === "poly" ? "poly" : "circle";
 if (S.fam === "poly") { S.family = "holo"; [S.pRe, S.pIm] = S.famSaved.poly.p; }
+loadPalette();
 loadHash();
 document.querySelectorAll("details[data-k]").forEach(d => {
   try { if (localStorage.getItem("cie-open-" + d.dataset.k) === "1") d.open = true; } catch (e) { }
@@ -1711,6 +1808,7 @@ document.querySelectorAll("details[data-k]").forEach(d => {
 bindControls();
 bindMovieControls();
 bindExport();
+bindColorPicker();
 startWorkers();
 (() => {
   const $ = (id) => document.getElementById(id);
