@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Introduction to Iteration · Math 371 · Dan Look</title>
+<meta name="description" content="Iterate z² + c (or z^d + c) by hand: watch orbits of chosen points before Julia sets are defined.">
+<style>
+  :root { --bg: #15171c; --panel: #1d2027; --panel2: #252932; --line: #333845; --text: #e6e8ee; --muted: #9aa1b1; --accent: #6ea8ff; --accent2: #2f5ea8; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  #app { display: flex; height: 100vh; }
+  #side { width: 290px; flex: none; overflow-y: auto; background: var(--panel); border-right: 1px solid var(--line); padding: 14px 14px 30px; }
+  #main { flex: 1; display: flex; gap: 14px; padding: 14px; overflow: auto; align-items: flex-start; justify-content: center; }
+  h1 { font-size: 15px; margin: 0 0 4px; font-weight: 600; }
+  .formula { font-family: "Times New Roman", Times, serif; font-size: 19px; margin: 8px 0 4px; color: #fff; }
+  .sub, .note { color: var(--muted); font-size: 12px; margin: 6px 0; }
+  .subhead { color: var(--muted); font-size: 11px; margin: 14px 0 4px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+  .row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+  .row label { flex: none; width: 64px; color: var(--muted); }
+  input[type=number] { width: 72px; flex: none; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 4px 6px; font: inherit; }
+  input[type=range] { flex: 1; min-width: 0; accent-color: var(--accent); }
+  select { width: 100%; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 5px 6px; font: inherit; }
+  .btn { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 3px 9px; font: inherit; cursor: pointer; }
+  .btn:hover { border-color: var(--accent); }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .stepper { display: flex; gap: 4px; }
+  .stepper input { text-align: center; width: 48px; }
+  .checks label { display: flex; align-items: center; gap: 6px; margin: 5px 0; cursor: pointer; }
+  details { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 8px; }
+  details > summary { cursor: pointer; list-style: none; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; display: flex; justify-content: space-between; }
+  details > summary::-webkit-details-marker { display: none; }
+  details > summary::after { content: "▸"; }
+  details[open] > summary::after { content: "▾"; }
+  .help { padding-left: 18px; color: var(--muted); font-size: 12px; }
+  .help li { margin: 4px 0; }
+  kbd { background: var(--panel2); border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; font-size: 11px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; flex: none; }
+  .card header { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  .card header .title { font-weight: 600; margin-right: auto; }
+  .card footer { padding: 5px 8px; border-top: 1px solid var(--line); color: var(--muted); font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; display: flex; justify-content: space-between; gap: 8px; white-space: nowrap; overflow: hidden; }
+  #plane { display: block; cursor: crosshair; touch-action: none; }
+  #right { width: 360px; flex: none; display: flex; flex-direction: column; gap: 14px; }
+  .steps { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; padding: 7px 8px; border-top: 1px solid var(--line); }
+  .steps .readout { color: var(--muted); font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; margin-left: 6px; }
+  .steps .readout b { color: #ffe65a; font-weight: 600; }
+  #orbits { padding: 6px 8px; display: flex; flex-direction: column; gap: 3px; max-height: 190px; overflow-y: auto; }
+  .orb { display: flex; align-items: center; gap: 7px; padding: 3px 5px; border-radius: 5px; cursor: pointer; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
+  .orb.sel { background: var(--panel2); outline: 1px solid var(--accent2); }
+  .orb .sw { width: 12px; height: 12px; border-radius: 50%; flex: none; border: 1px solid #0008; }
+  .orb .fate { color: var(--muted); margin-left: auto; font-family: -apple-system, Helvetica, Arial, sans-serif; }
+  .orb .x { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 14px; padding: 0 2px; }
+  .orb .x:hover { color: #fff; }
+  .empty { color: var(--muted); font-size: 12px; padding: 6px 2px; }
+  #tableWrap { max-height: 300px; overflow-y: auto; }
+  table { width: 100%; border-collapse: collapse; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11.5px; }
+  th { position: sticky; top: 0; background: var(--panel); color: var(--muted); font-weight: 500; text-align: right; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+  td { text-align: right; padding: 2px 6px; white-space: nowrap; }
+  td:first-child, th:first-child { text-align: left; color: var(--muted); }
+  tr.cur td { color: #ffe65a; background: #2a2b20; }
+  tr.later td { opacity: .35; }
+  #graph { display: block; }
+  .credit { color: var(--muted); font-size: 12px; line-height: 1.5; }
+  @media (max-width: 1150px) { #main { flex-wrap: wrap; } #right { width: 100%; max-width: 720px; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="side">
+    <a href="math371.html" style="display:inline-block;margin:0 0 10px;font-weight:600;color:var(--accent);text-decoration:none">&larr; Math 371</a>
+    <h1>Introduction to Iteration</h1>
+    <div class="formula" id="formula"></div>
+    <div class="sub">Pick a starting point z₀ and apply f over and over: z₁ = f(z₀), z₂ = f(z₁), … The list z₀, z₁, z₂, … is the <b>orbit</b> of z₀.</div>
+
+    <div class="subhead">The map</div>
+    <div class="row"><label>Power d</label>
+      <div class="stepper"><button class="btn" id="dDown">−</button><input type="number" id="dIn" min="2" max="6" step="1"><button class="btn" id="dUp">+</button></div>
+    </div>
+    <div class="row"><label>Re c</label><input type="range" id="crS" min="-2" max="2" step="0.01"><input type="number" id="crN" step="0.01"></div>
+    <div class="row"><label>Im c</label><input type="range" id="ciS" min="-2" max="2" step="0.01"><input type="number" id="ciN" step="0.01"></div>
+    <div class="row"><button class="btn" id="c0">Set c = 0</button></div>
+
+    <div class="subhead">Starting points</div>
+    <div class="note">Click the plane to start an orbit (up to 8). Drag a starting point to move it. Or try one of these:</div>
+    <select id="preset">
+      <option value="">Choose a starting point…</option>
+    </select>
+    <div class="row" style="margin-top:8px"><button class="btn" id="clearAll">Clear all orbits</button></div>
+
+    <div class="subhead">Show</div>
+    <div class="checks">
+      <label><input type="checkbox" id="showCircle"> Unit circle |z| = 1</label>
+      <label><input type="checkbox" id="showR2"> Circle |z| = 2</label>
+      <label><input type="checkbox" id="showGrid"> Grid</label>
+      <label><input type="checkbox" id="showLabels"> Label iterates z₀, z₁, …</label>
+    </div>
+    <div class="row"><label>Iterates</label><input type="number" id="nIn" min="1" max="500" step="5"></div>
+
+    <details id="later"><summary>Later in the course</summary>
+      <div class="note">Shade every point of the plane by what its orbit does. Turn this on once the class is ready for <i>filled Julia sets</i>.</div>
+      <div class="checks"><label><input type="checkbox" id="shade"> Shade the plane: dark = orbit stays bounded, light = orbit escapes</label></div>
+    </details>
+
+    <details><summary>How to use</summary>
+      <ul class="help">
+        <li><b>Click</b> the plane to start an orbit; <b>drag</b> its starting point (the big dot) to move it.</li>
+        <li>Step through all orbits together with ◀ ▶ (or the arrow keys); <kbd>Space</kbd> plays, <kbd>A</kbd> shows every iterate.</li>
+        <li>Click an orbit in the list to show its table of iterates.</li>
+        <li><b>Scroll</b> to zoom, <b>drag</b> empty space to pan; ⌂ goes back to the starting view.</li>
+        <li>The "turns" column is the angle arg(zₙ)/2π, between 0 and 1. For z² on the unit circle it doubles each step (mod 1).</li>
+      </ul>
+    </details>
+    <details><summary>About this site</summary>
+      <div class="credit"><strong>About this site.</strong> These visualizations were "vibe coded": I described what I wanted, and Claude (an AI model made by Anthropic) wrote essentially all of the code and much of the text. My part was the teaching design, the mathematical content, and testing and revising each app until it was correct and worked in class. Mistakes that remain are mine to fix. Please let me know if you find one. &mdash; Daniel M. Look, St. Lawrence University</div>
+    </details>
+  </aside>
+
+  <main id="main">
+    <section class="card" id="planeCard">
+      <header><span class="title">The complex plane</span>
+        <button class="btn" id="zOut" title="Zoom out">−</button><button class="btn" id="zIn" title="Zoom in">+</button><button class="btn" id="zHome" title="Starting view">⌂</button>
+      </header>
+      <canvas id="plane"></canvas>
+      <div class="steps">
+        <button class="btn" id="stFirst" title="Back to z₀ (Home)">⏮</button>
+        <button class="btn" id="stPrev" title="Previous iterate (←)">◀</button>
+        <button class="btn" id="stNext" title="Next iterate (→)">▶</button>
+        <button class="btn" id="stPlay" title="Play / pause (Space)">Play</button>
+        <button class="btn" id="stAll" title="Show every iterate (A)">All</button>
+        <span class="readout" id="stRead"></span>
+      </div>
+      <footer><span id="cursor">&nbsp;</span><span id="win"></span></footer>
+    </section>
+
+    <div id="right">
+      <section class="card">
+        <header><span class="title">Orbits</span></header>
+        <div id="orbits"></div>
+      </section>
+      <section class="card">
+        <header><span class="title" id="tableTitle">Iterates</span></header>
+        <div id="tableWrap"></div>
+      </section>
+      <section class="card">
+        <header><span class="title">|zₙ| against n</span></header>
+        <canvas id="graph"></canvas>
+      </section>
+    </div>
+  </main>
+</div>
+
+<script>
+"use strict";
+const COLORS = ["#ff5a5a", "#4fd46b", "#5aa8ff", "#ffcf3a", "#e07bff", "#3fd8d8", "#ff9a3c", "#c9c9c9"];
+const HOME = { cx: 0, cy: 0, hw: 2.2 };
+const S = {
+  d: 2, cr: 0, ci: 0, N: 30,
+  view: { ...HOME },
+  orbits: [],          // { x, y, color }
+  sel: -1,
+  step: 0,             // show z0..z_step; null = all
+  show: { circle: true, r2: false, grid: true, labels: true, shade: false },
+};
+const $ = (id) => document.getElementById(id);
+const sub = (k) => String(k).split("").map(t => "₀₁₂₃₄₅₆₇₈₉"[+t]).join("");
+const sup = (k) => String(k).split("").map(t => "⁰¹²³⁴⁵⁶⁷⁸⁹"[+t]).join("");
+const fmt = (v, p = 5) => { if (!isFinite(v)) return v > 0 ? "∞" : String(v); const a = Math.abs(v); if (a !== 0 && (a < 1e-4 || a >= 1e6)) return v.toExponential(3); return (+v.toFixed(p)).toString(); };
+const fmtC = (x, y, p = 4) => `${fmt(x, p)} ${y < 0 || Object.is(y, -0) ? "−" : "+"} ${fmt(Math.abs(y), p)}i`;
+
+/* ---------- the map ---------- */
+function f(x, y) {
+  let pr = x, pi = y;
+  for (let k = 1; k < S.d; k++) { const t = pr * x - pi * y; pi = pr * y + pi * x; pr = t; }
+  return [pr + S.cr, pi + S.ci];
+}
+// the orbit z0..zN; stops (marking "escaped") once |z| is huge
+// points exactly on the unit circle (with c = 0) are kept on it: otherwise rounding errors, which double
+// every step, push them off the circle after a few dozen steps and they fall to 0 or run off to infinity
+const onCircle = (o) => !S.cr && !S.ci && Math.abs(Math.hypot(o.x, o.y) - 1) < 1e-12;
+function fc(x, y, keep) { let [a, b] = f(x, y); if (keep) { const r = Math.hypot(a, b); a /= r; b /= r; } return [a, b]; }
+function orbit(o) {
+  const pts = [[o.x, o.y]], keep = onCircle(o);
+  let [x, y] = [o.x, o.y], escaped = false;
+  for (let n = 0; n < S.N; n++) {
+    [x, y] = fc(x, y, keep);
+    if (!isFinite(x) || !isFinite(y) || x * x + y * y > 1e24) { escaped = true; break; }
+    pts.push([x, y]);
+  }
+  return { pts, escaped };
+}
+// a plain-language description of what the orbit seems to do
+function fate(o) {
+  const keep = onCircle(o), tol = keep ? 1e-4 : 1e-10;
+  const cyc = (x0, y0) => { let [x, y] = [x0, y0]; for (let p = 1; p <= 24; p++) { [x, y] = fc(x, y, keep); if (Math.hypot(x - x0, y - y0) < tol * (1 + Math.hypot(x0, y0))) return p; if (x * x + y * y > 1e12) return 0; } return 0; };
+  const name = (p, x, y) => p === 1 ? `the fixed point ${fmtC(x, y, 3)}` : `a cycle of period ${p}`;
+  let [x, y] = [o.x, o.y];
+  const p0 = cyc(x, y);
+  if (p0) return p0 === 1 ? "fixed point" : `periodic, period ${p0}`;
+  if (keep) {                         // on the unit circle: does it land on a cycle?
+    for (let j = 1; j <= 12; j++) { [x, y] = fc(x, y, true); const p = cyc(x, y); if (p) return `lands on ${name(p, x, y)} after ${j} step${j > 1 ? "s" : ""}`; }
+    return "stays on the unit circle";
+  }
+  for (let n = 0; n < 3000; n++) { [x, y] = f(x, y); if (x * x + y * y > 1e12) return "→ ∞"; }
+  const x0 = x, y0 = y;
+  for (let p = 1; p <= 24; p++) { [x, y] = f(x, y); if (Math.hypot(x - x0, y - y0) < 1e-7 * (1 + Math.hypot(x0, y0))) return p === 1 ? `→ fixed point ${fmtC(x0, y0, 3)}` : `→ cycle of period ${p}`; }
+  return "stays bounded";
+}
+
+/* ---------- plane canvas ---------- */
+const cv = $("plane"), ctx = cv.getContext("2d");
+let W = 600, DPR = 1, shadeImg = null, shadeKey = "";
+const toPix = (x, y) => [(x - S.view.cx) / (2 * S.view.hw) * W + W / 2, -(y - S.view.cy) / (2 * S.view.hw) * W + W / 2];
+const toWorld = (px, py) => [S.view.cx + (px / W - 0.5) * 2 * S.view.hw, S.view.cy - (py / W - 0.5) * 2 * S.view.hw];
+
+function layout() {
+  const main = $("main"), right = $("right"), wide = main.clientWidth > 1150 - 290;
+  const availW = main.clientWidth - 28 - (window.innerWidth > 1150 ? right.offsetWidth + 14 : 0) - 2;
+  const chrome = $("planeCard").offsetHeight - cv.clientHeight || 110;
+  const availH = main.clientHeight - 28 - chrome - 2;
+  W = Math.max(280, Math.floor(Math.min(availW, availH)));
+  DPR = window.devicePixelRatio || 1;
+  cv.width = W * DPR; cv.height = W * DPR; cv.style.width = W + "px"; cv.style.height = W + "px";
+  $("planeCard").style.width = W + 2 + "px";
+  const g = $("graph"), gw = right.clientWidth - 2;
+  g.width = gw * DPR; g.height = 170 * DPR; g.style.width = gw + "px"; g.style.height = "170px";
+  shadeKey = "";
+  draw();
+}
+
+function shadeLayer() {          // escape-time picture (only when turned on)
+  const key = [S.d, S.cr, S.ci, S.view.cx, S.view.cy, S.view.hw, W, DPR].join();
+  if (shadeImg && shadeKey === key) return shadeImg;
+  const w = Math.ceil(W * DPR / 1.5), c2 = document.createElement("canvas"); c2.width = c2.height = w;
+  const g = c2.getContext("2d"), img = g.createImageData(w, w), px = new Uint32Array(img.data.buffer);
+  const R2 = Math.max(4, S.cr * S.cr + S.ci * S.ci + 4), maxIt = 150;
+  for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) {
+    let [x, y] = toWorld((i + 0.5) * W / w, (j + 0.5) * W / w), n = 0;
+    for (; n < maxIt && x * x + y * y <= R2; n++) [x, y] = f(x, y);
+    let r, gg, b;
+    if (n >= maxIt) { r = 18; gg = 20; b = 26; }                         // stays bounded
+    else { const t = Math.min(1, Math.log1p(n) / Math.log(40)); r = 205 - 90 * t; gg = 215 - 80 * t; b = 230 - 40 * t; }   // escapes: light, darker when slow
+    px[j * w + i] = (255 << 24) | (b << 16) | (gg << 8) | r;
+  }
+  g.putImageData(img, 0, 0);
+  shadeImg = c2; shadeKey = key;
+  return c2;
+}
+
+function draw() {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.fillStyle = "#101216"; ctx.fillRect(0, 0, W, W);
+  if (S.show.shade) { ctx.imageSmoothingEnabled = true; ctx.drawImage(shadeLayer(), 0, 0, W, W); }
+  const v = S.view, scale = W / (2 * v.hw);
+  // grid
+  if (S.show.grid) {
+    const stepG = Math.pow(10, Math.floor(Math.log10(v.hw))) / 2;
+    ctx.strokeStyle = S.show.shade ? "rgba(0,0,0,0.10)" : "rgba(255,255,255,0.06)"; ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let gx = Math.ceil((v.cx - v.hw) / stepG) * stepG; gx <= v.cx + v.hw; gx += stepG) { const [px] = toPix(gx, 0); ctx.moveTo(px, 0); ctx.lineTo(px, W); }
+    for (let gy = Math.ceil((v.cy - v.hw) / stepG) * stepG; gy <= v.cy + v.hw; gy += stepG) { const [, py] = toPix(0, gy); ctx.moveTo(0, py); ctx.lineTo(W, py); }
+    ctx.stroke();
+  }
+  // axes with tick labels at the integers
+  const [ox, oy] = toPix(0, 0);
+  ctx.strokeStyle = S.show.shade ? "rgba(0,0,0,0.45)" : "rgba(255,255,255,0.35)"; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(0, oy); ctx.lineTo(W, oy); ctx.moveTo(ox, 0); ctx.lineTo(ox, W); ctx.stroke();
+  ctx.fillStyle = S.show.shade ? "rgba(0,0,0,0.6)" : "rgba(255,255,255,0.45)"; ctx.font = "11px -apple-system, Helvetica, Arial, sans-serif";
+  const tick = v.hw > 6 ? 5 : v.hw > 2.6 ? 2 : v.hw > 0.6 ? 1 : 0.5;
+  for (let t = Math.ceil((v.cx - v.hw) / tick) * tick; t <= v.cx + v.hw; t += tick) { if (Math.abs(t) < 1e-9) continue; const [px] = toPix(t, 0); ctx.fillText(+t.toFixed(2), px + 3, Math.min(W - 4, Math.max(12, oy + 13))); }
+  for (let t = Math.ceil((v.cy - v.hw) / tick) * tick; t <= v.cy + v.hw; t += tick) { if (Math.abs(t) < 1e-9) continue; const [, py] = toPix(0, t); ctx.fillText(+t.toFixed(2) + "i", Math.min(W - 30, Math.max(3, ox + 4)), py - 3); }
+  // circles
+  const circle = (r, col, dash) => { ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = 1.6; ctx.setLineDash(dash); ctx.beginPath(); ctx.arc(ox, oy, r * scale, 0, 2 * Math.PI); ctx.stroke(); ctx.restore(); };
+  if (S.show.r2) circle(2, "rgba(255,150,90,0.8)", [5, 5]);
+  if (S.show.circle) circle(1, "rgba(255,230,90,0.9)", []);
+  // c, when it is not 0
+  if (S.cr || S.ci) {
+    const [cx, cy] = toPix(S.cr, S.ci);
+    ctx.save(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(cx - 5, cy - 5); ctx.lineTo(cx + 5, cy + 5); ctx.moveTo(cx + 5, cy - 5); ctx.lineTo(cx - 5, cy + 5); ctx.stroke();
+    ctx.fillStyle = "#fff"; ctx.fillText("c", cx + 7, cy - 6); ctx.restore();
+  }
+  // orbits
+  S.orbits.forEach((o, i) => drawOrbit(o, i === S.sel));
+  // window readout
+  $("win").textContent = `center ${fmtC(v.cx, v.cy, 3)}  ±${fmt(v.hw, 3)}`;
+}
+function drawOrbit(o, selected) {
+  const { pts } = orbit(o), k = S.step === null ? pts.length - 1 : Math.min(S.step, pts.length - 1);
+  const q = pts.slice(0, k + 1).map(p => toPix(p[0], p[1]));
+  ctx.save(); ctx.lineJoin = "round";
+  if (q.length > 1) {
+    ctx.beginPath(); q.forEach((p, i) => i ? ctx.lineTo(...p) : ctx.moveTo(...p));
+    ctx.strokeStyle = "rgba(0,0,0,0.55)"; ctx.lineWidth = selected ? 4 : 3; ctx.stroke();
+    ctx.strokeStyle = o.color; ctx.lineWidth = selected ? 2 : 1.3; ctx.globalAlpha = 0.9; ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  // newest step as an arrow
+  if (S.step !== null && k > 0) {
+    const [x0, y0] = q[k - 1], [x1, y1] = q[k], a = Math.atan2(y1 - y0, x1 - x0), len = Math.hypot(x1 - x0, y1 - y0);
+    if (len > 14) {
+      const ex = x1 - Math.cos(a) * 7, ey = y1 - Math.sin(a) * 7;
+      ctx.fillStyle = o.color; ctx.beginPath(); ctx.moveTo(ex + Math.cos(a) * 2, ey + Math.sin(a) * 2);
+      ctx.lineTo(ex - Math.cos(a - 0.45) * 10, ey - Math.sin(a - 0.45) * 10); ctx.lineTo(ex - Math.cos(a + 0.45) * 10, ey - Math.sin(a + 0.45) * 10); ctx.closePath(); ctx.fill();
+    }
+  }
+  q.forEach(([x, y], i) => {
+    ctx.beginPath(); ctx.arc(x, y, i === 0 ? 6.5 : 3.2, 0, 2 * Math.PI);
+    ctx.fillStyle = i === 0 ? "#fff" : o.color; ctx.fill(); ctx.lineWidth = i === 0 ? 2.5 : 1; ctx.strokeStyle = i === 0 ? o.color : "#000"; ctx.stroke();
+  });
+  if (S.show.labels) {
+    ctx.font = "600 12px -apple-system, Helvetica, Arial, sans-serif"; ctx.textBaseline = "bottom";
+    const lab = (i) => { const [x, y] = q[i]; const t = "z" + sub(i); ctx.lineWidth = 3; ctx.strokeStyle = "rgba(0,0,0,0.8)"; ctx.strokeText(t, x + 6, y - 5); ctx.fillStyle = o.color; ctx.fillText(t, x + 6, y - 5); };
+    const many = q.length > 12;
+    q.forEach((_, i) => { if (!many || i < 6 || i === q.length - 1) lab(i); });
+  }
+  // current iterate ring
+  if (S.step !== null && k > 0) { const [x, y] = q[k]; ctx.beginPath(); ctx.arc(x, y, 7, 0, 2 * Math.PI); ctx.lineWidth = 2; ctx.strokeStyle = "#ffe65a"; ctx.stroke(); }
+  ctx.restore();
+}
+
+/* ---------- side panels ---------- */
+function updatePanels() {
+  // orbit list
+  const el = $("orbits");
+  el.innerHTML = S.orbits.length ? S.orbits.map((o, i) => `<div class="orb${i === S.sel ? " sel" : ""}" data-i="${i}"><span class="sw" style="background:${o.color}"></span>z${sub(0)} = ${fmtC(o.x, o.y, 4)}<span class="fate">${fate(o)}</span><button class="x" data-del="${i}" title="Remove">✕</button></div>`).join("")
+    : `<div class="empty">Click the plane to start an orbit.</div>`;
+  // table for the selected orbit
+  const o = S.orbits[S.sel];
+  if (!o) { $("tableWrap").innerHTML = `<div class="empty" style="padding:8px">No orbit selected.</div>`; $("tableTitle").textContent = "Iterates"; }
+  else {
+    const { pts, escaped } = orbit(o), k = S.step === null ? pts.length - 1 : Math.min(S.step, pts.length - 1);
+    $("tableTitle").innerHTML = `Iterates of z${sub(0)} = ${fmtC(o.x, o.y, 4)}`;
+    const rows = pts.map(([x, y], n) => {
+      const r = Math.hypot(x, y), turns = ((Math.atan2(y, x) / (2 * Math.PI)) % 1 + 1) % 1;
+      return `<tr class="${n === k && S.step !== null ? "cur" : n > k ? "later" : ""}"><td>z${sub(n)}</td><td>${fmtC(x, y, 5)}</td><td>${fmt(r, 5)}</td><td>${r < 1e-12 ? "—" : fmt(turns, 5)}</td></tr>`;
+    }).join("") + (escaped ? `<tr><td>…</td><td colspan="3">|z| keeps growing → ∞</td></tr>` : "");
+    $("tableWrap").innerHTML = `<table><thead><tr><th>n</th><th>zₙ</th><th>|zₙ|</th><th title="arg(zₙ)/2π, between 0 and 1">turns</th></tr></thead><tbody>${rows}</tbody></table>`;
+    const cur = $("tableWrap").querySelector("tr.cur"); if (cur) cur.scrollIntoView({ block: "nearest" });
+  }
+  // step readout
+  const maxLen = Math.max(0, ...S.orbits.map(o => orbit(o).pts.length - 1));
+  $("stRead").innerHTML = !S.orbits.length ? "" : S.step === null ? `all iterates (up to z${sub(maxLen)})` : `showing z${sub(0)} … <b>z${sub(S.step)}</b>`;
+  drawGraph();
+}
+function drawGraph() {
+  const g = $("graph"), c = g.getContext("2d"), w = g.width / DPR, h = g.height / DPR;
+  c.setTransform(DPR, 0, 0, DPR, 0, 0); c.fillStyle = "#101216"; c.fillRect(0, 0, w, h);
+  const L = 34, Rm = 10, T = 10, B = 22, top = 3;      // |z| axis from 0 to 3 (larger values pinned at the top)
+  const X = (n) => L + n / S.N * (w - L - Rm), Y = (r) => h - B - Math.min(r, top) / top * (h - B - T);
+  c.strokeStyle = "rgba(255,255,255,0.3)"; c.lineWidth = 1; c.beginPath(); c.moveTo(L, T); c.lineTo(L, h - B); c.lineTo(w - Rm, h - B); c.stroke();
+  c.fillStyle = "rgba(255,255,255,0.5)"; c.font = "10px -apple-system, Helvetica, Arial, sans-serif";
+  for (const r of [0, 1, 2, 3]) { c.fillText(r === 3 ? "≥3" : String(r), 6, Y(r) + 3); }
+  c.fillText("n", (L + w - Rm) / 2, h - 6); c.fillText("0", L - 3, h - 8); c.fillText(String(S.N), X(S.N) - 12, h - 8);
+  c.setLineDash([4, 4]); c.strokeStyle = "rgba(255,230,90,0.5)"; c.beginPath(); c.moveTo(L, Y(1)); c.lineTo(w - Rm, Y(1)); c.stroke(); c.setLineDash([]);
+  S.orbits.forEach((o, i) => {
+    const { pts } = orbit(o), k = S.step === null ? pts.length - 1 : Math.min(S.step, pts.length - 1);
+    c.strokeStyle = o.color; c.lineWidth = i === S.sel ? 2 : 1.2; c.beginPath();
+    pts.slice(0, k + 1).forEach(([x, y], n) => { const px = X(n), py = Y(Math.hypot(x, y)); n ? c.lineTo(px, py) : c.moveTo(px, py); });
+    c.stroke();
+    c.fillStyle = o.color;
+    pts.slice(0, k + 1).forEach(([x, y], n) => { c.beginPath(); c.arc(X(n), Y(Math.hypot(x, y)), 2, 0, 2 * Math.PI); c.fill(); });
+  });
+}
+function refresh() { draw(); updatePanels(); updateFormula(); saveHash(); }
+function updateFormula() {
+  const c = S.cr || S.ci ? ` + c,&nbsp; c = ${fmtC(S.cr, S.ci, 3)}` : "";
+  $("formula").innerHTML = `f(z) = z<sup>${S.d}</sup>${c}`;
+}
+
+/* ---------- orbits: add, select, move ---------- */
+function addOrbit(x, y) {
+  const used = new Set(S.orbits.map(o => o.color));
+  if (S.orbits.length >= 8) S.orbits.shift();
+  const color = COLORS.find(c => !used.has(c)) || COLORS[S.orbits.length % COLORS.length];
+  S.orbits.push({ x, y, color }); S.sel = S.orbits.length - 1;
+  if (S.step !== null) S.step = 0;            // a new orbit starts at z0 alone
+  stopPlay(); refresh();
+}
+function nearStart(px, py) { let best = -1, bd = 12; S.orbits.forEach((o, i) => { const [x, y] = toPix(o.x, o.y), d = Math.hypot(px - x, py - y); if (d < bd) { bd = d; best = i; } }); return best; }
+
+/* presets (described for z² with c = 0) */
+const TAU = 2 * Math.PI;
+const PRESETS = [
+  ["0.8 (inside the circle)", 0.8, 0],
+  ["1.1 (outside the circle)", 1.1, 0],
+  ["0.6 + 0.6i (inside)", 0.6, 0.6],
+  ["1 (a fixed point of z²)", 1, 0],
+  ["−1 (lands on 1)", -1, 0],
+  ["i (i → −1 → 1)", 0, 1],
+  ["e^(2πi/3): period 2", Math.cos(TAU / 3), Math.sin(TAU / 3)],
+  ["e^(2πi/7): period 3", Math.cos(TAU / 7), Math.sin(TAU / 7)],
+  ["e^(2πi/5): period 4", Math.cos(TAU / 5), Math.sin(TAU / 5)],
+  ["e^(2πi/12): lands on a 2-cycle", Math.cos(TAU / 12), Math.sin(TAU / 12)],
+  ["e^(i): angle 1 radian, never repeats", Math.cos(1), Math.sin(1)],
+  ["0.99 (just inside, slow)", 0.99, 0],
+  ["1.01 (just outside, slow)", 1.01, 0],
+];
+PRESETS.forEach(([lab], i) => { const opt = document.createElement("option"); opt.value = i; opt.textContent = lab; $("preset").appendChild(opt); });
+$("preset").addEventListener("change", () => { const p = PRESETS[+$("preset").value]; if (p) addOrbit(p[1], p[2]); $("preset").value = ""; });
+
+/* ---------- stepping ---------- */
+let playTimer = 0;
+function stopPlay() { clearInterval(playTimer); playTimer = 0; $("stPlay").textContent = "Play"; }
+function maxSteps() { return Math.max(0, ...S.orbits.map(o => orbit(o).pts.length - 1)); }
+function stepCmd(cmd) {
+  if (!S.orbits.length) return;
+  const last = maxSteps();
+  if (cmd !== "play") stopPlay();
+  if (cmd === "first") S.step = 0;
+  else if (cmd === "next") S.step = S.step === null ? last : Math.min(last, S.step + 1);
+  else if (cmd === "prev") S.step = S.step === null ? Math.max(0, last - 1) : Math.max(0, S.step - 1);
+  else if (cmd === "all") S.step = null;
+  else if (cmd === "play") {
+    if (playTimer) { stopPlay(); }
+    else {
+      if (S.step === null || S.step >= last) S.step = 0;
+      $("stPlay").textContent = "Pause";
+      playTimer = setInterval(() => { if (S.step >= maxSteps()) { stopPlay(); return; } S.step++; draw(); updatePanels(); }, 700);
+    }
+  }
+  draw(); updatePanels();
+}
+for (const [id, cmd] of [["stFirst", "first"], ["stPrev", "prev"], ["stNext", "next"], ["stPlay", "play"], ["stAll", "all"]]) $(id).addEventListener("click", () => stepCmd(cmd));
+document.addEventListener("keydown", (e) => {
+  const t = e.target; if (t && (t.tagName === "INPUT" || t.tagName === "SELECT")) return;
+  const cmd = { ArrowRight: "next", PageDown: "next", ArrowLeft: "prev", PageUp: "prev", Home: "first", " ": "play", a: "all", A: "all" }[e.key];
+  if (cmd) { e.preventDefault(); stepCmd(cmd); }
+});
+
+/* ---------- mouse ---------- */
+let drag = null;
+const ev = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+cv.addEventListener("pointerdown", (e) => {
+  cv.setPointerCapture(e.pointerId);
+  const [px, py] = ev(e), i = nearStart(px, py);
+  drag = { px, py, i, moved: false, view: { ...S.view } };
+  if (i >= 0) { S.sel = i; cv.style.cursor = "grabbing"; }
+});
+cv.addEventListener("pointermove", (e) => {
+  const [px, py] = ev(e), [wx, wy] = toWorld(px, py);
+  $("cursor").textContent = "z = " + fmtC(wx, wy, 4);
+  if (!drag) { cv.style.cursor = nearStart(px, py) >= 0 ? "grab" : "crosshair"; return; }
+  if (!drag.moved && Math.hypot(px - drag.px, py - drag.py) < 4) return;
+  drag.moved = true;
+  if (drag.i >= 0) { const o = S.orbits[drag.i]; o.x = +wx.toFixed(4); o.y = +wy.toFixed(4); draw(); updatePanels(); return; }
+  const k = 2 * drag.view.hw / W;
+  S.view = { cx: drag.view.cx - (px - drag.px) * k, cy: drag.view.cy + (py - drag.py) * k, hw: drag.view.hw };
+  draw();
+});
+cv.addEventListener("pointerup", (e) => {
+  if (!drag) return;
+  const d = drag; drag = null; cv.style.cursor = "crosshair";
+  if (d.moved) { refresh(); return; }
+  if (d.i >= 0) { refresh(); return; }
+  const [px, py] = ev(e), [wx, wy] = toWorld(px, py);
+  const digits = Math.max(2, Math.ceil(-Math.log10(2 * S.view.hw / W)));
+  addOrbit(+wx.toFixed(digits), +wy.toFixed(digits));
+});
+cv.addEventListener("pointerleave", () => { $("cursor").innerHTML = "&nbsp;"; });
+cv.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  const [px, py] = ev(e), [wx, wy] = toWorld(px, py), fz = Math.exp(Math.max(-1, Math.min(1, e.deltaY * (e.ctrlKey ? 0.01 : 0.0025))));
+  S.view = { cx: wx - (wx - S.view.cx) * fz, cy: wy - (wy - S.view.cy) * fz, hw: S.view.hw * fz };
+  draw(); saveHashSoon();
+}, { passive: false });
+$("zIn").addEventListener("click", () => { S.view.hw /= 2; refresh(); });
+$("zOut").addEventListener("click", () => { S.view.hw *= 2; refresh(); });
+$("zHome").addEventListener("click", () => { S.view = { ...HOME }; refresh(); });
+$("orbits").addEventListener("click", (e) => {
+  const del = e.target.closest("[data-del]");
+  if (del) { S.orbits.splice(+del.dataset.del, 1); S.sel = Math.min(S.sel, S.orbits.length - 1); refresh(); return; }
+  const row = e.target.closest("[data-i]"); if (row) { S.sel = +row.dataset.i; refresh(); }
+});
+$("clearAll").addEventListener("click", () => { stopPlay(); S.orbits = []; S.sel = -1; S.step = 0; refresh(); });
+
+/* ---------- map controls ---------- */
+const setD = (v) => { S.d = Math.max(2, Math.min(6, Math.round(v) || 2)); $("dIn").value = S.d; refresh(); };
+$("dIn").addEventListener("change", () => setD(+$("dIn").value));
+$("dDown").addEventListener("click", () => setD(S.d - 1));
+$("dUp").addEventListener("click", () => setD(S.d + 1));
+const syncC = () => { $("crS").value = S.cr; $("ciS").value = S.ci; if (document.activeElement !== $("crN")) $("crN").value = S.cr; if (document.activeElement !== $("ciN")) $("ciN").value = S.ci; };
+const setC = (r, i) => { if (isFinite(r)) S.cr = +(+r).toFixed(4); if (isFinite(i)) S.ci = +(+i).toFixed(4); syncC(); refresh(); };
+$("crS").addEventListener("input", () => setC(+$("crS").value, S.ci));
+$("ciS").addEventListener("input", () => setC(S.cr, +$("ciS").value));
+$("crN").addEventListener("change", () => setC(parseFloat($("crN").value), S.ci));
+$("ciN").addEventListener("change", () => setC(S.cr, parseFloat($("ciN").value)));
+$("c0").addEventListener("click", () => setC(0, 0));
+for (const [id, k] of [["showCircle", "circle"], ["showR2", "r2"], ["showGrid", "grid"], ["showLabels", "labels"], ["shade", "shade"]]) {
+  $(id).addEventListener("change", () => { S.show[k] = $(id).checked; refresh(); });
+}
+$("nIn").addEventListener("change", () => { const v = Math.round(+$("nIn").value); if (v > 0 && v <= 500) { S.N = v; if (S.step !== null) S.step = Math.min(S.step, v); refresh(); } else $("nIn").value = S.N; });
+
+/* ---------- state in the page address ---------- */
+function saveHash() {
+  const q = new URLSearchParams({ d: S.d, c: `${S.cr},${S.ci}`, n: S.N, v: `${+S.view.cx.toFixed(5)},${+S.view.cy.toFixed(5)},${+S.view.hw.toFixed(5)}` });
+  if (S.orbits.length) q.set("z", S.orbits.map(o => `${o.x},${o.y}`).join(";"));
+  const sh = Object.entries(S.show).filter(([, v]) => v).map(([k]) => k).join(","); q.set("show", sh);
+  try { history.replaceState(null, "", "#" + q.toString()); } catch (e) { }
+}
+let hashTimer = 0; function saveHashSoon() { clearTimeout(hashTimer); hashTimer = setTimeout(saveHash, 300); }
+function loadHash() {
+  if (!location.hash) return;
+  const q = new URLSearchParams(location.hash.slice(1)), num = (k, d) => (q.has(k) && isFinite(+q.get(k)) ? +q.get(k) : d);
+  S.d = Math.max(2, Math.min(6, Math.round(num("d", S.d)))); S.N = Math.max(1, Math.min(500, Math.round(num("n", S.N))));
+  if (q.has("c")) { const [a, b] = q.get("c").split(",").map(Number); if (isFinite(a) && isFinite(b)) { S.cr = a; S.ci = b; } }
+  if (q.has("v")) { const [a, b, h] = q.get("v").split(",").map(Number); if ([a, b, h].every(isFinite) && h > 0) S.view = { cx: a, cy: b, hw: h }; }
+  if (q.has("z")) q.get("z").split(";").map(t => t.split(",").map(Number)).filter(p => p.length === 2 && p.every(isFinite)).slice(0, 8)
+    .forEach(([x, y], i) => S.orbits.push({ x, y, color: COLORS[i] }));
+  S.sel = S.orbits.length - 1;
+  if (q.has("show")) { const on = new Set(q.get("show").split(",")); for (const k of Object.keys(S.show)) S.show[k] = on.has(k); }
+}
+
+/* ---------- start ---------- */
+loadHash();
+$("dIn").value = S.d; $("nIn").value = S.N; syncC();
+for (const [id, k] of [["showCircle", "circle"], ["showR2", "r2"], ["showGrid", "grid"], ["showLabels", "labels"], ["shade", "shade"]]) $(id).checked = S.show[k];
+if (S.show.shade) $("later").open = true;
+layout(); updatePanels(); updateFormula();
+let rt = 0; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(layout, 120); });
+</script>
+</body>
+</html>
