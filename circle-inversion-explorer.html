@@ -41,6 +41,13 @@
   #orbitList { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; max-height: 180px; overflow-y: auto; }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
   .card.hidden { display: none; }
+  /* one plane shown: the plot uses the full height and its controls sit in a column to its right */
+  .card.side { display: grid; grid-template-columns: auto var(--sidew); grid-template-rows: auto auto auto 1fr; }
+  .card.side > header { grid-column: 1 / span 2; grid-row: 1; }
+  .card.side > .stack { grid-column: 1; grid-row: 2; }
+  .card.side > footer { grid-column: 1; grid-row: 3; }
+  .card.side .key .it { white-space: normal; }
+  .card.side > .below { grid-column: 2; grid-row: 2 / span 3; border-top: none; border-left: 1px solid var(--line); overflow-y: auto; align-content: flex-start; }
   .card header { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
   .card header .title { font-weight: 600; margin-right: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .card header .btn { padding: 2px 7px; font-size: 12px; }
@@ -94,6 +101,12 @@
   .sw.pick:hover { outline: 2px solid var(--accent); outline-offset: 1px; }
   .key a.resetcol { color: var(--muted); font-size: 11px; text-decoration: underline dotted; }
   .key a.resetcol:hover { color: var(--text); }
+  .card:fullscreen { width: 100vw !important; height: 100vh; border-radius: 0; border: none; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--bg); overflow: auto; }
+  .card:fullscreen > * { width: var(--fsw); }
+  .card:-webkit-full-screen { width: 100vw !important; height: 100vh; border-radius: 0; border: none; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--bg); overflow: auto; }
+  .card:-webkit-full-screen > * { width: var(--fsw); }
+  .card.maxed { position: fixed; inset: 0; z-index: 50; width: auto !important; border-radius: 0; border: none; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--bg); overflow: auto; }
+  .card.maxed > * { width: var(--fsw); }
 </style>
 </head>
 <body data-family="circle">
@@ -118,6 +131,9 @@
       <div class="row" id="radRow"><label>Radius |r|</label>
         <input type="range" id="rSlider" min="0.05" max="4" step="0.005"><input type="number" id="rNum" step="0.01" min="0" style="width:72px;flex:none">
       </div>
+      <div class="row" id="RRow"><label>Other radii R</label>
+        <input type="range" id="RSlider" min="0.05" max="4" step="0.005"><input type="number" id="RNum" step="0.01" min="0.01" style="width:72px;flex:none">
+      </div>
       <div class="note" id="pOther"></div>
       <div class="subhead">Show</div>
       <div class="seg" id="laySeg"><button data-v="both">Both planes</button><button data-v="J">Dynamical</button><button data-v="P">Parameter</button></div>
@@ -131,14 +147,13 @@
         <label><input type="checkbox" id="engSym"> Use symmetry</label>
       </div>
       <div class="note">Turn these off to compare; the time for the last full render shows under each plot.</div>
-      <div class="subhead">Dynamical plane</div>
-      <div class="row"><label>Iterations</label><input type="number" id="jIter" min="1" step="10"></div>
+      <div class="subhead">Iterations</div>
+      <div class="row" id="jIterRow"><label>Dynamical</label><input type="number" id="jIter" min="1" step="10"></div>
+      <div class="row" id="pIterRow"><label>Parameter</label><input type="number" id="pIter" min="1" step="10"></div>
       <div class="row"><label>Tolerance</label><input type="text" id="tol"></div>
-      <div class="subhead">Parameter plane</div>
-      <div class="row"><label>Iterations</label><input type="number" id="pIter" min="1" step="10"></div>
     </details>
 
-    <details data-k="orbit"><summary>Orbit</summary>
+    <details data-k="orbit" id="detOrbit"><summary>Orbit</summary>
       <div class="note">Turn on <b>Orbit</b> under the dynamical plane, click to start an orbit, then drag its white starting dot to move it live.</div>
       <div class="row"><label>Iterates shown</label><input type="number" id="orbN" min="1" max="5000" step="10"></div>
       <div id="orbitList"></div>
@@ -160,7 +175,7 @@
       <div class="row" id="mvHoldRow"><label>Pause at marks</label><input type="number" id="mvHold" min="0" step="0.25"></div>
       <div class="row"><label>Frame rate</label><input type="number" id="mvFps" min="5" max="60" step="5"></div>
       <div class="row"><label>Size</label><div class="seg" id="mvSize"><button data-v="480">480</button><button data-v="720">720</button><button data-v="1080">1080</button></div></div>
-      <div class="row"><label>Panels</label><div class="seg" id="mvPanels"><button data-v="J">Dynamical</button><button data-v="both">Both</button></div></div>
+      <div class="row" id="mvPanelsRow"><label>Panels</label><div class="seg" id="mvPanels"><button data-v="J">Dynamical</button><button data-v="both">Both</button></div></div>
       <div class="row"><label>Julia window</label><div class="seg" id="mvWin"><button data-v="current">Current</button><button data-v="path">Fit path</button><button data-v="each">Each frame</button></div></div>
       <div class="row" style="gap:4px"><button class="btn" id="mvPreview">▶ Preview</button><button class="btn" id="mvMake">Make movie</button></div>
       <div class="note" id="mvStatus"></div>
@@ -172,11 +187,11 @@
         <li>Hold <kbd>⌘</kbd> (or <kbd>Ctrl</kbd>) and drag up-right to zoom in, down-left to zoom out, centered where you start.</li>
         <li><b>Click</b> the parameter plane to choose the parameter.</li>
         <li>Hold <kbd>Shift</kbd> while moving over the parameter plane to update the Julia set live.</li>
-        <li>Turn on <b>Orbit</b> under the dynamical plane, then click to trace an orbit; drag its white starting dot to move it live. Step through it one iterate at a time with ◀ ▶ (or the arrow keys, Page Up/Down on a clicker), Space to play, A to show all.</li>
+        <li>Turn on <b>Orbit</b> under the dynamical plane, then click to trace an orbit; drag its white starting dot to move it live. Step through it one iterate at a time with ◀ ▶ (or the arrow keys, Page Up/Down on a clicker), Space to play, A (or Full orbit) to show the whole orbit. A new starting point shows just z₀ until you step or ask for the full orbit.</li>
         <li><kbd>⌥</kbd>-click the parameter plane to mark points for a movie.</li>
         <li>Turn off <b>Julia set</b> under the dynamical plane to show only the circles; slide the radius to watch them move.</li>
         <li>Each view fits its picture automatically until you pan or zoom; ⌂ fits it again.</li>
-        <li>★ saves a view and ↩ returns to it; ⤓ saves a PNG.</li>
+        <li>★ saves a view and ↩ returns to it; ⤓ saves a PNG; ⛶ shows that plot full screen (Esc to leave).</li>
         <li>Settings are kept in the page address, so a bookmark brings back this exact picture.</li>
       </ul>
     </details>
@@ -191,7 +206,7 @@
       <header><span class="title" id="titleP">Parameter plane</span>
         <button class="btn" data-act="out" title="Zoom out">−</button><button class="btn" data-act="in" title="Zoom in">+</button>
         <button class="btn" data-act="reset" title="Fit the picture (and keep fitting until you pan or zoom)">⌂</button><button class="btn" data-act="mark" title="Save this view">★</button>
-        <button class="btn" data-act="goto" title="Return to saved view">↩</button><button class="btn" data-act="png" title="Download image (screen size or high resolution)">⤓</button>
+        <button class="btn" data-act="goto" title="Return to saved view">↩</button><button class="btn" data-act="png" title="Download image (screen size or high resolution)">⤓</button><button class="btn" data-act="fs" title="Full screen (Esc to exit)">⛶</button>
       </header>
       <div class="stack"><canvas class="base"></canvas><canvas class="ov"></canvas></div>
       <footer><span class="cursor">&nbsp;</span><span class="win"></span></footer>
@@ -199,6 +214,7 @@
         <div class="chips"><span class="lab">Coloring</span>
           <div class="seg small" id="pmSeg"><button data-v="classic" id="pmClassic">Critical orbit → 0</button><button data-v="period">+ Periods</button></div>
         </div>
+        <div class="chips" id="trackRow"><span class="lab">Follow critical point</span><select id="trackSel" style="width:auto"></select></div>
         <div class="key" id="pLegend"></div>
       </div>
     </section>
@@ -206,7 +222,7 @@
       <header><span class="title" id="titleJ">Dynamical plane</span>
         <button class="btn" data-act="out" title="Zoom out">−</button><button class="btn" data-act="in" title="Zoom in">+</button>
         <button class="btn" data-act="reset" title="Fit the picture (and keep fitting until you pan or zoom)">⌂</button><button class="btn" data-act="mark" title="Save this view">★</button>
-        <button class="btn" data-act="goto" title="Return to saved view">↩</button><button class="btn" data-act="png" title="Download image (screen size or high resolution)">⤓</button>
+        <button class="btn" data-act="goto" title="Return to saved view">↩</button><button class="btn" data-act="png" title="Download image (screen size or high resolution)">⤓</button><button class="btn" data-act="fs" title="Full screen (Esc to exit)">⛶</button>
       </header>
       <div class="stack"><canvas class="base"></canvas><canvas class="ov"></canvas></div>
       <footer><span class="cursor">&nbsp;</span><span class="win"></span></footer>
@@ -226,7 +242,7 @@
           <button class="btn" id="stPrev" title="Previous iterate (←)">◀</button>
           <button class="btn" id="stNext" title="Next iterate (→ or Page Down)">▶</button>
           <button class="btn" id="stPlay" title="Play / pause (Space)">Play</button>
-          <button class="btn" id="stAll" title="Show the whole orbit (A)">All</button>
+          <button class="btn" id="stAll" title="Show the whole orbit (A)">Full orbit</button>
           <span class="readout" id="stRead"></span>
         </div>
         <div class="key" id="attractors"></div>
@@ -262,6 +278,10 @@
    with c = r^2 (r coordinate) or c = 1/λ^2 (λ = 1/r coordinate).
    Free critical points (both families): z^n = -(n-1).  0 is a fixed point,
    superattracting for n >= 3; infinity maps to 0.
+   3) unequal circles ("unequal"): the average of the inversions in n circles centered at the n-th roots
+     of unity, circle 1 (center 1) with radius r (the parameter) and the others with a fixed radius R:
+       F(z) = (1/n) * sum_k r_k^2 / (conj(z) - conj(w_k))   (holomorphic version: z in place of conj(z)).
+     With r = R this is family 1. The 2n-2 critical points are found numerically.
    2) unicritical polynomials ("poly"):  f(z) = z^d + c  or  conj(z)^d + c
      d = 2: Mandelbrot set and tricorn; d > 2: multibrot and multicorn sets.
      One free critical point, 0; infinity is superattracting, so orbits "escape".
@@ -271,7 +291,7 @@ const DEFAULT_VIEWS = { J: { cx: 0, cy: 0, hw: 5 }, Pr: { cx: 0, cy: 0, hw: 3 },
   pJ: { cx: 0, cy: 0, hw: 2 }, Pc: { cx: -0.75, cy: 0, hw: 1.5 } };
 
 const S = {
-  fam: "circle", family: "anti", n: 3, d: 2, coord: "r", pRe: 1.5, pIm: 0,
+  fam: "circle", family: "anti", n: 3, d: 2, coord: "r", pRe: 1.5, pIm: 0, R: 1.5, track: 0,
   famSaved: { circle: { p: [1.5, 0], marks: [], family: "anti" }, poly: { p: [-0.1226, 0.7449], marks: [], family: "holo" } },   // each family keeps its own parameter and marks
   layout: "both", res: 1, showJ: true,
   jIter: 200, tol: 1e-4, shade: true,
@@ -296,13 +316,15 @@ function cmul(a, b, c, d) { return [a * c - b * d, a * d + b * c]; }
 function cinv(a, b) { const m = a * a + b * b; return [a / m, -b / m]; }
 
 const isPoly = () => S.fam === "poly";
+const isUneq = () => S.fam === "unequal";
 const deg = () => isPoly() ? S.d : S.n;                 // n (circles) or d (degree)
 const showJulia = () => isPoly() || S.showJ;            // "circles only" exists only for the circle family
 const pLab = () => isPoly() ? "c" : (S.coord === "r" ? "r" : "λ");
-const FAMCODE = () => isPoly() ? 1 : 0;
+const FAMCODE = () => isPoly() ? 1 : isUneq() ? 2 : 0;
 const supNum = (k) => String(k).split("").map(t => "⁰¹²³⁴⁵⁶⁷⁸⁹"[+t]).join("");
 function familyName(short) {
   const anti = S.family === "anti";
+  if (isUneq()) return short ? `unequal-circles_${S.family}_n${S.n}_R${fmt(S.R)}` : `${anti ? "anti-holomorphic" : "holomorphic"}, n = ${S.n}, R = ${fmt(S.R)}`;
   if (!isPoly()) return short ? `circle-inversion_${S.family}_n${S.n}` : `${anti ? "anti-holomorphic" : "holomorphic"}, n = ${S.n}`;
   const nm = S.d === 2 ? (anti ? "tricorn" : "mandelbrot") : (anti ? "multicorn" : "multibrot");
   return short ? `${nm}_d${S.d}` : `${anti ? "z̄" : "z"}${supNum(S.d)} + c`;
@@ -318,9 +340,22 @@ function paramR() { return S.coord === "r" ? [S.pRe, S.pIm] : cinv(S.pRe, S.pIm)
 
 /* ---------- the map (writes result to OR, OI) ---------- */
 let OR = 0, OI = 0;
+let UR2 = 2.25;                            // R^2 for the unequal-circles family (set from S.R / the task)
+let BKn = 0, BKr = null, BKi = null;       // conj of the n-th roots of unity, cached
 function step(x, y, cr, ci, n, anti, fam) {
   if (anti) y = -y;
   const m = x * x + y * y;
+  if (fam === 2) {                     // (1/n) sum_k a_k / (w - conj(w_k)), a_0 = c (= r^2), a_k = R^2
+    if (BKn !== n) { BKn = n; BKr = new Float64Array(n); BKi = new Float64Array(n); for (let k = 0; k < n; k++) { BKr[k] = Math.cos(-2 * Math.PI * k / n); BKi[k] = Math.sin(-2 * Math.PI * k / n); } }
+    let sr = 0, si = 0;
+    for (let k = 0; k < n; k++) {
+      const dr = x - BKr[k], di = y - BKi[k], dm = dr * dr + di * di;
+      if (dm < 1e-300) { OR = 1e30; OI = 0; return; }          // pole
+      const ar = k === 0 ? cr : UR2, ai = k === 0 ? ci : 0;
+      sr += (ar * dr + ai * di) / dm; si += (ai * dr - ar * di) / dm;
+    }
+    OR = sr / n; OI = si / n; return;
+  }
   if (fam === 1) {                     // z^n + c (n = degree d)
     if (m > 1e60) { OR = x; OI = y; return; }        // already "at infinity": stay there
     let pr = x, pi = y;
@@ -347,7 +382,64 @@ function step(x, y, cr, ci, n, anti, fam) {
   OI = (ni * dr - nr * di) / dm;
 }
 
-function critPts() { return isPoly() ? [[0, 0]] : critPoints(S.n); }
+// Critical points of the unequal-circles map: zeros of sum_k a_k prod_{j != k} (w - b_j)^2  (degree 2n-2),
+// found with the Durand-Kerner method. For the anti-holomorphic map they are the conjugates.
+// Returned in a fixed order: [central (smallest modulus), then the rest by angle].
+let DK_WARM = null;
+function critPointsU(a0r, a0i, R2, n, anti) {
+  const deg = 2 * n - 2, br = [], bi = [];
+  for (let k = 0; k < n; k++) { br.push(Math.cos(-2 * Math.PI * k / n)); bi.push(Math.sin(-2 * Math.PI * k / n)); }
+  const cr = new Float64Array(deg + 1), ci = new Float64Array(deg + 1);       // coefficients, low degree first
+  for (let k = 0; k < n; k++) {
+    let pr = [k === 0 ? a0r : R2], pi = [k === 0 ? a0i : 0];
+    for (let j = 0; j < n; j++) {
+      if (j === k) continue;
+      // multiply by (w - b)^2 = w^2 - 2 b w + b^2
+      const qr = [br[j] * br[j] - bi[j] * bi[j], -2 * br[j], 1], qi = [2 * br[j] * bi[j], -2 * bi[j], 0];
+      const nr = new Array(pr.length + 2).fill(0), ni = new Array(pr.length + 2).fill(0);
+      for (let u = 0; u < pr.length; u++) for (let v = 0; v < 3; v++) { nr[u + v] += pr[u] * qr[v] - pi[u] * qi[v]; ni[u + v] += pr[u] * qi[v] + pi[u] * qr[v]; }
+      pr = nr; pi = ni;
+    }
+    for (let u = 0; u < pr.length; u++) { cr[u] += pr[u]; ci[u] += pi[u]; }
+  }
+  let d = deg;
+  while (d > 0 && Math.hypot(cr[d], ci[d]) < 1e-14) d--;
+  if (d < 1) return [];
+  const lm = cr[d] * cr[d] + ci[d] * ci[d], mr = [], mi = [];                  // monic
+  for (let u = 0; u <= d; u++) { mr.push((cr[u] * cr[d] + ci[u] * ci[d]) / lm); mi.push((ci[u] * cr[d] - cr[u] * ci[d]) / lm); }
+  let zr = [], zi = [];
+  if (DK_WARM && DK_WARM[0].length === d) { zr = DK_WARM[0].slice(); zi = DK_WARM[1].slice(); }
+  else for (let u = 0; u < d; u++) { const t = 2 * Math.PI * u / d + 0.4; zr.push(1.3 * Math.cos(t)); zi.push(1.3 * Math.sin(t)); }
+  for (let it = 0; it < 120; it++) {
+    let moved = 0;
+    for (let u = 0; u < d; u++) {
+      let vr = 1, vi = 0;                     // p(z_u) by Horner
+      for (let q = d - 1; q >= 0; q--) { const t = vr * zr[u] - vi * zi[u] + mr[q]; vi = vr * zi[u] + vi * zr[u] + mi[q]; vr = t; }
+      let dr = 1, di = 0;                     // prod (z_u - z_v)
+      for (let v = 0; v < d; v++) { if (v === u) continue; const er = zr[u] - zr[v], ei = zi[u] - zi[v]; const t = dr * er - di * ei; di = dr * ei + di * er; dr = t; }
+      const dm = dr * dr + di * di || 1e-300, sr = (vr * dr + vi * di) / dm, si = (vi * dr - vr * di) / dm;
+      zr[u] -= sr; zi[u] -= si; moved = Math.max(moved, Math.abs(sr) + Math.abs(si));
+    }
+    if (moved < 1e-14) break;
+  }
+  DK_WARM = [zr.slice(), zi.slice()];
+  const pts = zr.map((x, u) => [x, anti ? -zi[u] : zi[u]]);
+  // order: the n-2 critical points nearest 0 ("central"; at 0 when the radii are equal), then the
+  // outer ones, labeled by which gap between neighbouring circles they lie in (as c_1..c_n are when the radii are equal)
+  pts.sort((p, q) => Math.hypot(p[0], p[1]) - Math.hypot(q[0], q[1]));
+  const nc = Math.max(0, Math.min(n - 2, pts.length - 1)), central = pts.slice(0, nc), outer = pts.slice(nc);
+  const ang = (p) => { const t = Math.atan2(p[1], p[0]); return t < 0 ? t + 2 * Math.PI : t; };
+  const sector = (p) => Math.min(n - 1, Math.floor(ang(p) / (2 * Math.PI / n)));
+  const bySector = new Array(n).fill(null); let clash = outer.length !== n;
+  for (const p of outer) { const k = sector(p); if (bySector[k]) clash = true; else bySector[k] = p; }
+  const outerSorted = clash ? outer.slice().sort((p, q) => ang(p) - ang(q)) : bySector;
+  return [...central, ...outerSorted];
+}
+function critPts() {
+  if (isPoly()) return [[0, 0]];
+  if (isUneq()) { const [cr, ci] = paramC(); return critPointsU(cr, ci, S.R * S.R, S.n, S.family === "anti"); }
+  return critPoints(S.n);
+}
 function critPoints(n) {
   const rho = Math.pow(n - 1, 1 / n), pts = [];
   for (let k = 0; k < n; k++) { const t = Math.PI * (2 * k + 1) / n; pts.push([rho * Math.cos(t), rho * Math.sin(t)]); }
@@ -363,8 +455,9 @@ const SINGLE_COLOR = [52, 104, 186];      // used when there is exactly one non-
 const POLY_SINGLE = [226, 148, 62];       // interior color when a polynomial has one attracting cycle
 function findAttractors() {
   const n = deg(), anti = S.family === "anti", [cr, ci] = paramC(), fam = FAMCODE();
+  UR2 = S.R * S.R;
   const atts = [];
-  const zeroAttracting = !isPoly() && (n >= 3 || Math.hypot(cr, ci) < 1);
+  const zeroAttracting = !isPoly() && !isUneq() && (n >= 3 || Math.hypot(cr, ci) < 1);
   if (zeroAttracting) atts.push({ zero: true, period: 1, pts: [[0, 0]], crit: [], color: PAL.zero, slot: "zero" });
   if (isPoly()) atts.push({ inf: true, lut: true, period: 1, pts: [], crit: [], color: [255, 246, 214] });
   const crit = critPts();
@@ -389,6 +482,13 @@ function findAttractors() {
     if (same) same.crit.push(k);
     else atts.push({ zero: false, period: p, pts, crit: [k], color: null });
   });
+  if (isUneq()) {                     // the attractor of the central critical point plays the role of 0
+    const a = atts.find(a => a.crit.includes(0));
+    if (a && a.period === 1) {
+      a.zero = true; a.central = true; a.color = PAL.zero; a.slot = "zero";
+      a.sz = Math.hypot(a.pts[0][0], a.pts[0][1]) < 1e-7;     // exactly 0 (equal radii): superattracting, shade as in the original family
+    }
+  }
   let ci2 = 0;
   for (const a of atts) if (!a.zero && !a.inf) { const k = ci2++ % PAL.cycles.length; a.color = PAL.cycles[k]; a.slot = "cycle:" + k; }
   if (ci2 === 1) { const a = atts.find(a => !a.zero && !a.inf); a.color = PAL.single; a.slot = "single"; }
@@ -429,14 +529,14 @@ function buildJContext() {
   const infIdx = atts.findIndex(a => a.inf);
   return { atts, px: Float64Array.from(ptsX), py: Float64Array.from(ptsY), pa: Int32Array.from(ptsA),
     cr, ci, n: deg(), anti: S.family === "anti", fam: FAMCODE(), maxIter: S.jIter, tol2: S.tol * S.tol, shade: S.shade,
-    escR2: isPoly() ? Math.max(1e6, 4 * (cr * cr + ci * ci)) : 0, infIdx, lut: PAL.lut, black: packC(PAL.black),
+    escR2: isPoly() ? Math.max(1e6, 4 * (cr * cr + ci * ci)) : 0, infIdx, lut: PAL.lut, black: packC(PAL.black), R2: S.R * S.R,
     onlyZero: atts.length === 1 && atts[0].zero };
 }
 function buildPContext() {
   const c0 = critPts()[0];
   return { c0x: c0[0], c0y: c0[1], n: deg(), anti: S.family === "anti", fam: FAMCODE(), maxIter: S.pIter, tol2: S.tol * S.tol,
     coord: isPoly() ? "c" : S.coord, mode: S.pMode, escR2: 1e6,
-    lut: PAL.lut, black: packC(PAL.pblack), none: packC(PAL.pnone), periods: PAL.periods };
+    lut: PAL.lut, black: packC(PAL.pblack), none: packC(PAL.pnone), periods: PAL.periods, R2: S.R * S.R, track: S.track };
 }
 
 const pack = (r, g, b) => (255 << 24) | (b << 16) | (g << 8) | r;   // little-endian RGBA
@@ -470,6 +570,7 @@ function pixelJcode(C, x, y) {
         const d2 = dx * dx + dy * dy + 1e-300;
         const fr = dp2 > d2 ? Math.min(1, Math.max(0, Math.log(tol2 / d2) / Math.log(dp2 / d2))) : 0;
         const e = 1 - Math.exp(-Math.max(0, i - fr) / 9);
+        if (att.lut && fam === 2 && !att.sz) return ((pa[k] + 1) << 16) | Math.min(1023, Math.log1p(Math.max(0, i - fr)) / Math.log1p(150) * 1023 | 0);
         if (att.lut) {      // everything goes to 0: show capture time with the escape palette, Julia set black
           const ratio = Math.log(dx * dx + dy * dy + 1e-300) / Math.log(tol2);
           const sm = Math.max(0, i - Math.log(Math.max(1, ratio)) / Math.log(Math.max(2, n - 1)));
@@ -561,7 +662,56 @@ const outlineFor = (c) => (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) > 140 ? "
 const rgbaC = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 const swatch = (css, slot) => `<span class="sw${slot ? " pick" : ""}" ${slot ? `data-col="${slot}" title="Click to change this color"` : ""} style="background:${css}"></span>`;
 
+// Unequal circles: follow the chosen critical point c_k. Blue shades: it joins the attractor found by the
+// central critical point c_0 (the analog of "goes to 0"); otherwise black, or the period of its own cycle.
+function pixelPU(C, a, b) {
+  let cr, ci;
+  if (C.coord === "r") { cr = a * a - b * b; ci = 2 * a * b; }
+  else { const m = a * a + b * b; if (m < 1e-24) return C.black; const ir = a / m, ii = -b / m; cr = ir * ir - ii * ii; ci = 2 * ir * ii; }
+  const n = C.n, anti = C.anti, crit = critPointsU(cr, ci, C.R2, n, anti);
+  if (crit.length < 2) return C.none;
+  const nc = Math.max(1, n - 2), outer = crit.slice(nc);
+  const follow = C.track > 0 ? [outer[Math.min(C.track, outer.length) - 1]] : outer;
+  // the central critical point c_0 and the attracting cycle it finds
+  let x = crit[0][0], y = crit[0][1];
+  for (let i = 0; i < 300; i++) { step(x, y, cr, ci, n, anti, 2); x = OR; y = OI; }
+  const cyx = [x], cyy = [y]; let wx = x, wy = y, per = 0;
+  for (let q = 1; q <= 32; q++) { step(wx, wy, cr, ci, n, anti, 2); wx = OR; wy = OI; if (Math.abs(wx - x) + Math.abs(wy - y) < 1e-9 * (1 + Math.abs(x) + Math.abs(y))) { per = q; break; } cyx.push(wx); cyy.push(wy); }
+  if (!per) return C.none;
+  cyx.length = per; cyy.length = per;
+  // how long each followed critical point takes to fall into that cycle (fractional, for smooth shading)
+  let slowest = 0;
+  for (const c0 of follow) {
+    x = c0[0]; y = c0[1];
+    let qx = x, qy = y, got = -1;
+    for (let i = 1; i <= C.maxIter && got < 0; i++) {
+      qx = x; qy = y;
+      step(x, y, cr, ci, n, anti, 2); x = OR; y = OI;
+      for (let k = 0; k < per; k++) {
+        const dx = x - cyx[k], dy = y - cyy[k], d2 = dx * dx + dy * dy;
+        if (d2 < C.tol2) {
+          const ex = qx - cyx[k], ey = qy - cyy[k], dp2 = ex * ex + ey * ey;
+          const fr = dp2 > d2 ? Math.min(1, Math.max(0, Math.log(C.tol2 / d2) / Math.log(dp2 / (d2 + 1e-300)))) : 0;
+          got = Math.max(0, i - fr); break;
+        }
+      }
+    }
+    if (got < 0) {                             // this one does not join c_0's attractor
+      if (C.mode !== "period") return C.black;
+      const x0 = x, y0 = y, sc = 1e-6 * (1 + Math.hypot(x0, y0));
+      for (let q = 1; q <= 48; q++) {
+        step(x, y, cr, ci, n, anti, 2); x = OR; y = OI;
+        if (Math.abs(x - x0) + Math.abs(y - y0) < sc) { const col = C.periods[(q - 1) % C.periods.length]; return pack(col[0], col[1], col[2]); }
+      }
+      return C.none;
+    }
+    slowest = Math.max(slowest, got);
+  }
+  // attraction here is geometric (not superattracting), so spread the shading on a log scale
+  return C.lut[Math.min(1023, Math.log1p(slowest) / Math.log1p(150) * 1023 | 0)];
+}
 function pixelP(C, a, b) {
+  if (C.fam === 2) return pixelPU(C, a, b);
   let cr, ci;
   const fam = C.fam;
   if (fam === 1) { cr = a; ci = b; }
@@ -605,6 +755,7 @@ function pixelP(C, a, b) {
 const FIT_ANGLES = 720;
 function fitJ() {
   if (isPoly()) return fitJpoly();
+  if (isUneq()) return fitCircles();
   const [cr, ci] = paramC(), n = S.n, anti = S.family === "anti", [rr, ri] = paramR();
   const fallback = { cx: 0, cy: 0, hw: 1.3 * (1 + Math.hypot(rr, ri)) };
   if (!(n >= 3 || Math.hypot(cr, ci) < 1)) return fallback;
@@ -659,6 +810,7 @@ function fitPpoly() {
 }
 function fitP() {
   if (isPoly()) return fitPpoly();
+  if (isUneq()) return { ...DEFAULT_VIEWS[S.coord === "r" ? "Pr" : "Pl"] };
   const C = buildPContext(); C.mode = "classic";
   const esc = (a, b) => pixelP(C, a, b) !== C.black;
   const status = (rho) => { let e = 0; for (let a = 0; a < 360; a++) { const t = 2 * Math.PI * (a + 0.5) / 360; if (esc(rho * Math.cos(t), rho * Math.sin(t))) e++; } return e; };
@@ -671,7 +823,7 @@ function fitP() {
   }
   return { ...DEFAULT_VIEWS[S.coord === "r" ? "Pr" : "Pl"] };
 }
-function fitCircles() { const [rr, ri] = paramR(); return { cx: 0, cy: 0, hw: 1.15 * (1 + Math.hypot(rr, ri)) }; }
+function fitCircles() { const [rr, ri] = paramR(); return { cx: 0, cy: 0, hw: 1.15 * (1 + Math.max(Math.hypot(rr, ri), isUneq() ? S.R : 0)) }; }
 function refit(P, force) {
   const key = viewKey(P);
   if (!force && !S.auto[key]) return;
@@ -690,6 +842,7 @@ function refit(P, force) {
        pixels get the reflected attractor's color (e.g. red <-> green). */
 const ENG = { workers: [], parallel: true, symmetry: true, queue: [], idle: [], nextId: 1, tasks: new Map(), lastMs: { J: 0, P: 0 } };
 function computeTask(t) {
+  if (t.C.R2 !== undefined) UR2 = t.C.R2;
   const fn = t.kind === "J" ? (t.mode === "code" ? pixelJcode : pixelJ) : pixelP;
   const C = t.C, v = t.view, s = t.s, ss = t.ss;
   const x0 = v.cx - v.hw, yTop = v.cy + v.hw, dx = 2 * v.hw / t.W, dy = 2 * v.hw / t.H;
@@ -714,7 +867,7 @@ function computeTask(t) {
 function startWorkers() {
   if (ENG.workers.length || typeof Worker === "undefined") return;
   const src = `"use strict";
-let OR = 0, OI = 0;
+let OR = 0, OI = 0, UR2 = 2.25, BKn = 0, BKr = null, BKi = null, DK_WARM = null;
 const pack = ${pack};
 const BLACK = ${BLACK};
 const PERIOD_COLORS = ${JSON.stringify(PERIOD_COLORS)};
@@ -723,6 +876,8 @@ ${step}
 ${pixelJcode}
 ${colorJ}
 ${pixelJ}
+${critPointsU}
+${pixelPU}
 ${pixelP}
 ${computeTask}
 onmessage = (e) => { const t = e.data; const out = computeTask(t); postMessage({ id: t.id, out }, [out.buffer]); };`;
@@ -756,10 +911,16 @@ function symmetryPlan(kind, C, view, W, H, ss, mode) {
   if (kind === "P") {
     // circle family: r -> conj(r) and r -> -r.  Polynomials: c -> conj(c) always; c -> -c when d is odd
     // (the multibrot set has (d-1)-fold and the multicorn (d+1)-fold rotational symmetry).
-    const rot = C.fam !== 1 || C.n % 2 === 1;
-    if (onY) list.push({ t: "y" });
-    if (onX && rot) list.push({ t: "x" });
-    if (onX && onY && rot) list.push({ t: "xy" });
+    if (C.fam === 2) {                  // r -> -r gives the same map; r -> conj(r) swaps the outer critical points among themselves
+      if (C.track === 0) { if (onY) list.push({ t: "y" }); if (onX) list.push({ t: "x" }); if (onX && onY) list.push({ t: "xy" }); }
+      else if (onX && onY) list.push({ t: "xy" });
+    }
+    else {
+      const rot = C.fam !== 1 || C.n % 2 === 1;
+      if (onY) list.push({ t: "y" });
+      if (onX && rot) list.push({ t: "x" });
+      if (onX && onY && rot) list.push({ t: "xy" });
+    }
   } else {
     if (mode !== "code") return none;                     // supersampled colors can't be permuted
     const atts = C.atts;
@@ -768,7 +929,7 @@ function symmetryPlan(kind, C, view, W, H, ss, mode) {
     const conj = Math.abs(C.ci) < 1e-15 ? perm(([x, y]) => [x, -y]) : null;
     // z -> -z: circle family when n is even (attractors move to their negatives);
     // polynomials when d is even, since f(-z) = f(z) (every attractor stays put)
-    const rot = C.fam === 1 ? (C.n % 2 === 0 ? atts.map((a, i) => i) : null) : (C.n % 2 === 0 ? perm(([x, y]) => [-x, -y]) : null);
+    const rot = C.fam === 2 ? null : C.fam === 1 ? (C.n % 2 === 0 ? atts.map((a, i) => i) : null) : (C.n % 2 === 0 ? perm(([x, y]) => [-x, -y]) : null);
     if (conj && onY) list.push({ t: "y", perm: conj });
     if (rot && onX && onY) list.push({ t: "xy", perm: rot });
     if (conj && rot && onX && onY) list.push({ t: "x", perm: rot.map(i => conj[i]) });
@@ -901,11 +1062,14 @@ function drawOverlay(P) {
     else { c.strokeStyle = "rgba(150,195,255,0.95)"; c.lineWidth = 1.6 * R; c.fillStyle = "rgba(110,168,255,0.10)"; }
     const centers = [];
     for (let k = 0; k < n; k++) { const t = 2 * Math.PI * k / n; centers.push(toPix(P, Math.cos(t), Math.sin(t))); }
-    for (const [x, y] of centers) {
-      c.beginPath(); c.arc(x, y, rad * scale, 0, 2 * Math.PI);
+    const baseStroke = c.strokeStyle;
+    centers.forEach(([x, y], k) => {
+      const rk = isUneq() && k > 0 ? S.R : rad;
+      c.beginPath(); c.arc(x, y, rk * scale, 0, 2 * Math.PI);
       if (!S.showJ) c.fill();
+      c.strokeStyle = isUneq() && k === 0 ? "rgba(255,216,74,0.95)" : baseStroke;   // circle 1: radius r, the parameter
       c.stroke();
-    }
+    });
     if (!S.showJ) for (const [x, y] of centers) dot(c, x, y, 2.5 * R, "rgba(150,195,255,0.95)", null);
     c.restore();
   }
@@ -1002,7 +1166,7 @@ function updateOrbitList() {
     return `<div class="${S.orbStep !== null && i === k ? "cur" : ""}"><span style="color:var(--muted);width:24px;flex:none">${i}</span><span>${fmtC(p[0], p[1])}</span></div>`; }).join("");
   const z = all[k];
   document.getElementById("stRead").innerHTML = S.orbStep === null
-    ? `all ${last} iterates`
+    ? `full orbit: ${last} iterates`
     : `<b>z${sub(k)}</b> = ${fmtC(+z[0].toPrecision(6), +z[1].toPrecision(6))} <span style="opacity:.7">(${k} of ${last})</span>`;
   document.getElementById("stPlay").textContent = playTimer ? "Pause" : "Play";
 }
@@ -1037,21 +1201,27 @@ const lineItems = () => (S.ov.critOrb ? `<span class="it">${swatch(hexC(PAL.crit
 const RESET_LINK = `<span class="it"><a href="#" class="resetcol" title="Back to the original colors">Reset colors</a></span>`;
 function updateAttractorInfo(atts) {
   const el = document.getElementById("attractors");
-  if (!showJulia()) { el.innerHTML = `<span class="it">Julia set hidden: ${S.ov.circles ? `the ${S.n} circles have radius |r| and are centered at the ${ordinal(S.n)} roots of unity.` : "turn on Circles to see the circles."}</span>`; return; }
-  const names = (a) => !a.crit.length ? "" : isPoly() ? " ← critical orbit" : " ← " + a.crit.map(k => "c" + sub(k + 1)).join(", ");
+  if (!showJulia()) {
+    const what = isUneq() ? `the ${S.n} circles are centered at the ${ordinal(S.n)} roots of unity; circle 1 (yellow, center 1) has radius |r| = ${fmt(+Math.hypot(...paramR()).toPrecision(6))}, the others R = ${fmt(S.R)}.`
+      : `the ${S.n} circles have radius |r| and are centered at the ${ordinal(S.n)} roots of unity.`;
+    el.innerHTML = `<span class="it">Julia set hidden: ${S.ov.circles ? what : "turn on Circles to see the circles."}</span>`; return;
+  }
+  const nc = Math.max(1, S.n - 2);
+  const cname = (k) => !isUneq() ? "c" + sub(k + 1) : k < nc ? "c₀" + "′".repeat(k) : "c" + sub(k - nc + 1);
+  const names = (a) => !a.crit.length ? "" : isPoly() ? " ← critical orbit" : " ← " + a.crit.map(cname).join(", ");
   if (atts.length === 1 && atts[0].zero) {
-    el.innerHTML = `<span class="it">${swatch(PAL.gradCss, "esc")}All critical orbits → 0: dark = falls in fast, pale = slow</span>`
+    el.innerHTML = `<span class="it">${swatch(PAL.gradCss, "esc")}${isUneq() ? "All critical orbits → the central fixed point" : "All critical orbits → 0"}: dark = falls in fast, pale = slow</span>`
       + `<span class="it">${swatch(hexC(PAL.black), "black")}Julia set / not captured</span>` + lineItems() + RESET_LINK;
     return;
   }
   const items = atts.map(a => {
     if (a.inf) return `<span class="it">${swatch(PAL.gradCss, "esc")}Escapes to ∞ (dark = fast, pale = slow)${a.crit.length ? " ← critical orbit" : ""}</span>`;
-    const what = a.zero ? "0 (superattracting)" : (a.period === 1 ? `Fixed point ${fmtC(+a.pts[0][0].toFixed(4), +a.pts[0][1].toFixed(4))}` : `Period-${a.period} cycle`);
+    const what = a.central ? `Fixed point ${fmtC(+a.pts[0][0].toFixed(4), +a.pts[0][1].toFixed(4))}` : a.zero ? "0 (superattracting)" : (a.period === 1 ? `Fixed point ${fmtC(+a.pts[0][0].toFixed(4), +a.pts[0][1].toFixed(4))}` : `Period-${a.period} cycle`);
     return `<span class="it" title="${a.zero ? "" : "near " + fmtC(a.pts[0][0], a.pts[0][1])}">${swatch(hexC(a.color), a.slot)}${what}${names(a)}</span>`;
   });
   const used = new Set(atts.flatMap(a => a.crit));
   const lost = critPts().map((_, k) => k).filter(k => !used.has(k));
-  items.push(`<span class="it">${swatch(hexC(PAL.black), "black")}${lost.length ? (isPoly() ? "No attracting cycle found for the critical orbit" : "No cycle found for " + lost.map(k => "c" + sub(k + 1)).join(", ")) : (isPoly() ? "Julia set / not captured" : "Not captured")}</span>`);
+  items.push(`<span class="it">${swatch(hexC(PAL.black), "black")}${lost.length ? (isPoly() ? "No attracting cycle found for the critical orbit" : "No cycle found for " + lost.map(cname).join(", ")) : (isPoly() ? "Julia set / not captured" : "Not captured")}</span>`);
   el.innerHTML = items.join("") + lineItems() + RESET_LINK;
 }
 const sub = (k) => String(k).split("").map(d => "₀₁₂₃₄₅₆₇₈₉"[+d]).join("");
@@ -1059,7 +1229,10 @@ const sub = (k) => String(k).split("").map(d => "₀₁₂₃₄₅₆₇₈₉"
 function updateFormula() {
   const $ = (id) => document.getElementById(id), poly = isPoly(), bar = S.family === "anti";
   const z = bar ? '<span style="text-decoration:overline">z</span>' : "z";
-  if (poly) {
+  if (isUneq()) {
+    $("formula").innerHTML = `${bar ? "F" : "G"}(z) = <span style="font-size:80%">1</span>⁄<span style="font-size:80%">${S.n}</span> Σ<sub>k</sub> r<sub>k</sub><sup>2</sup> / (${z} − ω̄<sub>k</sub>)`;
+    $("formulaNote").innerHTML = `Circles centered at the ${ordinal(S.n)} roots of unity ω<sub>k</sub>. Circle 1 (center 1, drawn in yellow) has radius ${S.coord === "r" ? "r" : "1/λ"}, the parameter; the other ${S.n - 1} have radius R = ${fmt(S.R)}. With r = R this is the equal-radius map r<sup>2</sup>${z}<sup>${S.n - 1}</sup>/(${z}<sup>${S.n}</sup> − 1). The ${2 * S.n - 2} critical points are found numerically: c<sub>0</sub> is the central one.`;
+  } else if (poly) {
     $("formula").innerHTML = `f(z) = ${z}<sup>${S.d}</sup> + c`;
     const setName = S.d === 2 ? (bar ? "the tricorn" : "the Mandelbrot set") : (bar ? `the multicorn of degree ${S.d}` : `the multibrot set of degree ${S.d}`);
     $("formulaNote").innerHTML = `Free critical point: 0. The parameter plane shows ${setName}.`;
@@ -1074,7 +1247,18 @@ function updateFormula() {
   $("nIn").value = deg();
   for (const id of ["coordRow", "radRow", "pOther"]) $(id).style.display = poly ? "none" : "";
   for (const id of ["chipShowJ", "chipCircles"]) $(id).style.display = poly ? "none" : "";
-  $("pmClassic").textContent = poly ? "Critical orbit escapes" : "Critical orbit → 0";
+  $("RRow").style.display = isUneq() ? "" : "none";
+  $("trackRow").style.display = isUneq() ? "" : "none";
+  if (isUneq()) {
+    const sl = $("RSlider"); sl.max = Math.max(4, Math.ceil(S.R)); sl.value = S.R;
+    if (document.activeElement !== $("RNum")) $("RNum").value = S.R;
+    const m = S.n, sel = $("trackSel");
+    S.track = Math.max(0, Math.min(m, S.track));
+    if (sel.options.length !== m + 1) sel.innerHTML = `<option value="0">all of c${sub(1)}…c${sub(m)}</option>` + Array.from({ length: m }, (_, i) => `<option value="${i + 1}">c${sub(i + 1)} only</option>`).join("");
+    sel.value = S.track;
+  }
+  const tk = S.track ? `c${sub(S.track)}` : `c${sub(1)}…c${sub(S.n)}`;
+  $("pmClassic").textContent = poly ? "Critical orbit escapes" : isUneq() ? `${tk} → c₀'s attractor` : "Critical orbit → 0";
   const L = pLab();
   $("pReLab").textContent = "Re " + L;
   $("pImLab").textContent = "Im " + L;
@@ -1088,9 +1272,11 @@ function updateFormula() {
   }
   $("titleP").textContent = `Parameter plane (${L})`;
   $("titleJ").textContent = `Dynamical plane, ${L} = ${fmtC(S.pRe, S.pIm)}`;
-  $("pLegend").innerHTML = `<span class="it">${swatch(PAL.gradCss, "esc")}${poly ? "Critical orbit escapes" : "Critical orbit → 0"} (dark = fast, pale = slow)</span>`
+  const pEsc = poly ? "Critical orbit escapes" : isUneq() ? (S.track ? `${tk} falls into the attractor of c₀` : `${tk} all fall into the attractor of c₀ (shade: the slowest)`) : "Critical orbit → 0";
+  const pNo = poly ? "Bounded critical orbit (connected Julia set)" : isUneq() ? (S.track ? "It does not" : "At least one does not") : "Does not go to 0";
+  $("pLegend").innerHTML = `<span class="it">${swatch(PAL.gradCss, "esc")}${pEsc} (dark = fast, pale = slow)</span>`
     + (S.pMode === "classic"
-      ? `<span class="it">${swatch(hexC(PAL.pblack), "pblack")}${poly ? "Bounded critical orbit (connected Julia set)" : "Does not go to 0"}</span>`
+      ? `<span class="it">${swatch(hexC(PAL.pblack), "pblack")}${pNo}</span>` + (isUneq() ? `<span class="it">${swatch(hexC(PAL.pnone), "pnone")}c₀ finds no attracting cycle</span>` : "")
       : `<span class="it">Attracting cycle of period:</span>` + PAL.periods.slice(0, 8).map((c, i) => `<span class="it">${swatch(hexC(c), "period:" + i)}${i + 1}</span>`).join("")
         + `<span class="it">${swatch(hexC(PAL.pnone), "pnone")}none found</span>`)
     + RESET_LINK;
@@ -1102,25 +1288,78 @@ function updateWinLabel(P) {
 }
 
 /* ---------- layout ---------- */
-function layout() {
+function layout(extra = 0) {          // extra: pixels to give back when the controls under the plots wrap onto more lines
   const showJ = S.layout !== "P", showP = S.layout !== "J";
   PJ.card.classList.toggle("hidden", !showJ);
   PP.card.classList.toggle("hidden", !showP);
   const main = document.getElementById("main");
   const count = (showJ ? 1 : 0) + (showP ? 1 : 0);
+  syncRelevance();
+  const fsCard = fullscreenCard();
+  for (const P of [PJ, PP]) { P.card.classList.remove("side"); P.card.querySelector(".below").style.maxHeight = ""; }
   let chrome = 0;     // header + footer + controls under the plot
-  for (const P of [PJ, PP]) if (!P.card.classList.contains("hidden")) chrome = Math.max(chrome, P.card.offsetHeight - P.card.querySelector(".stack").offsetHeight);
-  const availW = main.clientWidth - 28 - 14 * (count - 1), availH = main.clientHeight - 28 - Math.max(chrome, 110) - 24;
-  const size = Math.max(200, Math.floor(Math.min(availW / count, availH)));
+  for (const P of [PJ, PP]) if (!P.card.classList.contains("hidden")) chrome = Math.max(chrome, chromeOf(P));
+  const availW = main.clientWidth - 28 - 14 * (count - 1), availH = main.clientHeight - 28 - Math.max(chrome, 110) - 24 - extra;
+  let size = Math.max(200, Math.floor(Math.min(availW / count, availH)));
+  // one plane: put its controls in a column beside it when that makes the plot bigger
+  const one = count === 1 ? (showJ ? PJ : PP) : null, SIDEW = 330;
+  let side = false;
+  if (one && one.card !== fsCard) {
+    const hf = ["header", "footer"].reduce((h, sel) => h + one.card.querySelector(sel).offsetHeight, 0);
+    const szSide = Math.floor(Math.min(main.clientWidth - 28 - SIDEW - 2, main.clientHeight - 28 - hf - 6));
+    if (szSide > size + 20) { side = true; size = szSide; }
+  }
   for (const P of [PJ, PP]) {
-    const px = size * S.res;
-    for (const cv of [P.base, P.ov]) { cv.width = px; cv.height = px; cv.style.width = size + "px"; cv.style.height = size + "px"; }
+    let sz = size;
+    if (P.card === fsCard) {                 // full screen: as large a square as fits above the controls
+      sz = Math.max(200, Math.floor(Math.min(window.innerWidth - 24, window.innerHeight - Math.max(chromeOf(P), 110) - 16)));
+      P.card.style.setProperty("--fsw", sz + 2 + "px");
+    }
+    const px = sz * S.res;
+    for (const cv of [P.base, P.ov]) { cv.width = px; cv.height = px; cv.style.width = sz + "px"; cv.style.height = sz + "px"; }
     P.W = px; P.H = px;
     P.img = P.bctx.createImageData(px, px);
     P.buf = new Uint32Array(P.img.data.buffer);
-    P.card.style.width = size + 2 + "px";
+    const isSide = side && P === one;
+    P.card.classList.toggle("side", isSide);
+    P.card.style.width = sz + 2 + (isSide ? SIDEW : 0) + "px";
+    if (isSide) { P.card.style.setProperty("--sidew", SIDEW + "px"); P.card.querySelector(".below").style.maxHeight = sz + P.card.querySelector("footer").offsetHeight + "px"; }
+    const b = P.card.querySelector('[data-act="fs"]');
+    if (b) { b.textContent = P.card === fsCard ? "✕" : "⛶"; b.title = P.card === fsCard ? "Leave full screen (Esc)" : "Full screen (Esc to exit)"; }
   }
+  const over = main.scrollHeight - main.clientHeight;
+  if (over > 0 && !fsCard && !side && extra < 300) layout(extra + over + 2);
 }
+// show only the controls that matter for the planes on screen
+function syncRelevance() {
+  const showJ = S.layout !== "P", showP = S.layout !== "J", $ = (id) => document.getElementById(id);
+  $("jIterRow").style.display = showJ ? "" : "none";
+  $("pIterRow").style.display = showP ? "" : "none";
+  $("detOrbit").style.display = showJ ? "" : "none";          // orbits live in the dynamical plane
+  $("mvPanelsRow").style.display = showP ? "" : "none";       // with no parameter plane on screen, movies show the dynamical plane
+}
+// height of a plot's header, footer and the controls under it
+function chromeOf(P) { let h = 0; for (const sel of ["header", "footer", ".below"]) { const e = P.card.querySelector(sel); if (e) h += e.offsetHeight; } return h; }
+/* ---------- full screen for one plot ---------- */
+function fullscreenCard() {
+  return document.fullscreenElement || document.webkitFullscreenElement || document.querySelector(".card.maxed") || null;
+}
+function toggleFullscreen(P) {
+  const el = P.card, cur = fullscreenCard();
+  if (cur) {
+    if (cur.classList.contains("maxed")) { cur.classList.remove("maxed"); afterFullscreen(); }
+    else (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    if (cur === el) return;
+  }
+  const req = el.requestFullscreen || el.webkitRequestFullscreen;
+  const fallback = () => { el.classList.add("maxed"); afterFullscreen(); };   // e.g. iPhone: fill the browser window instead
+  if (!req) { fallback(); return; }
+  try { const r = req.call(el); if (r && r.catch) r.catch(fallback); } catch (e) { fallback(); }
+}
+function afterFullscreen() { requestAnimationFrame(() => { layout(); renderAll(); }); }
+document.addEventListener("fullscreenchange", afterFullscreen);
+document.addEventListener("webkitfullscreenchange", afterFullscreen);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && document.querySelector(".card.maxed")) { document.querySelector(".card.maxed").classList.remove("maxed"); afterFullscreen(); } });
 function renderAll() { render(PP, false); render(PJ, false); drawOverlay(PP); }
 
 /* ---------- interaction ---------- */
@@ -1174,7 +1413,7 @@ function attachMouse(P) {
     if (moved) { render(P, false); saveHash(); return; }
     const [px, py] = evPix(e), [wx, wy] = toWorld(P, px, py);
     if (P.kind === "P") { if (e.altKey) addMark(wx, wy); else setParam(wx, wy, false, true); }
-    else if (S.ov.orbit) { S.orbit = [wx, wy]; if (S.orbStep !== null) { stopPlay(); S.orbStep = 0; } drawOverlay(PJ); updateOrbitList(); }
+    else if (S.ov.orbit) { S.orbit = [wx, wy]; stopPlay(); S.orbStep = 0; drawOverlay(PJ); updateOrbitList(); }
   });
   ov.addEventListener("contextmenu", (e) => e.preventDefault());   // Ctrl-click on a Mac
   ov.addEventListener("pointerleave", () => { P.cursorEl.innerHTML = "&nbsp;"; });
@@ -1194,6 +1433,7 @@ function attachMouse(P) {
     else if (act === "mark") { S.marks[P.kind] = { ...v, key: viewKey(P) }; b.textContent = "★"; flash(b); return; }
     else if (act === "goto") { const m = S.marks[P.kind]; if (!m || m.key !== viewKey(P)) { flash(b); return; } setView(P, { cx: m.cx, cy: m.cy, hw: m.hw }); }
     else if (act === "png") { openExport(P); return; }
+    else if (act === "fs") { toggleFullscreen(P); return; }
     drawOverlay(P); render(P, false); saveHash();
   }));
 }
@@ -1330,7 +1570,7 @@ function savePNG(P) {
 /* ---------- state in the URL hash ---------- */
 function saveHash() {
   const v = S.views, q = new URLSearchParams({
-    fm: S.fam, f: S.family, n: S.n, d: S.d, c: S.coord, p: `${S.pRe},${S.pIm}`, l: S.layout, ji: S.jIter, pi: S.pIter, t: S.tol, pm: S.pMode,
+    fm: S.fam, f: S.family, n: S.n, d: S.d, c: S.coord, p: `${S.pRe},${S.pIm}`, R: S.R, tk: S.track, l: S.layout, ji: S.jIter, pi: S.pIter, t: S.tol, pm: S.pMode,
   });
   if (!S.showJ) q.set("cj", "0");
   if (S.mv.marks.length) q.set("m", S.mv.marks.map(m => m.join(",")).join(";"));
@@ -1350,6 +1590,8 @@ function loadHash() {
   const view = (k, d) => { if (!q.has(k)) return d; const a = q.get(k).split(",").map(Number); return a.length === 3 && a.every(isFinite) && a[2] > 0 ? { cx: a[0], cy: a[1], hw: a[2] } : d; };
   if (["anti", "holo"].includes(q.get("f"))) S.family = q.get("f");
   S.d = Math.max(2, Math.min(8, Math.round(num("d", S.d))));
+  if (num("R", S.R) > 0) S.R = num("R", S.R);
+  S.track = Math.max(0, Math.round(num("tk", S.track)));
   if (S.fam === "poly" && !q.has("p")) [S.pRe, S.pIm] = S.famSaved.poly.p;
   if (S.fam === "poly" && !q.has("f")) S.family = "holo";
   S.n = Math.max(2, Math.min(16, Math.round(num("n", S.n))));
@@ -1430,6 +1672,16 @@ function bindControls() {
     if (S.coord === "l") { if (R === 0) return; [a, b] = cinv(a, b); }
     setParam(a, b, live, false, live);    // keep the window steady while sliding; refit on release
   };
+  const setR = (v, live) => {
+    if (!(v > 0)) return;
+    S.R = +v.toPrecision(10); UR2 = S.R * S.R; updateFormula();
+    if (live) { render(PJ, true); return; }
+    refit(PJ); renderAll(); saveHash();
+  };
+  $("RSlider").addEventListener("input", () => setR(+$("RSlider").value, true));
+  $("RSlider").addEventListener("change", () => setR(+$("RSlider").value, false));
+  $("RNum").addEventListener("change", () => setR(parseFloat($("RNum").value), false));
+  $("trackSel").addEventListener("change", () => { S.track = +$("trackSel").value; updateFormula(); render(PP, false); saveHash(); });
   $("rSlider").addEventListener("input", () => setRadius(+$("rSlider").value, true));
   $("rSlider").addEventListener("change", () => setRadius(+$("rSlider").value, false));
   $("rNum").addEventListener("change", () => setRadius(parseFloat($("rNum").value), false));
@@ -1668,7 +1920,7 @@ async function makeMovie() {
   const btn = document.getElementById("mvMake"); btn.textContent = "Cancel";
   const saved = { pRe: S.pRe, pIm: S.pIm, orbit: S.orbit };
   S.orbit = null;
-  const mv = S.mv, size = mv.size, both = mv.panels === "both";
+  const mv = S.mv, size = mv.size, both = mv.panels === "both" && S.layout !== "J";
   const out = document.createElement("canvas"); out.width = both ? 2 * size : size; out.height = size;
   const oc = out.getContext("2d");
   let enc = null;
@@ -1797,9 +2049,10 @@ function bindMovieControls() {
 
 /* ---------- start ---------- */
 // This page shows one family (set on <body data-family>); the same code serves both explorer pages.
-S.fam = document.body.dataset.family === "poly" ? "poly" : "circle";
+S.fam = ["poly", "unequal"].includes(document.body.dataset.family) ? document.body.dataset.family : "circle";
 if (S.fam === "poly") { S.family = "holo"; [S.pRe, S.pIm] = S.famSaved.poly.p; }
 loadPalette();
+UR2 = S.R * S.R;
 loadHash();
 document.querySelectorAll("details[data-k]").forEach(d => {
   try { if (localStorage.getItem("cie-open-" + d.dataset.k) === "1") d.open = true; } catch (e) { }
