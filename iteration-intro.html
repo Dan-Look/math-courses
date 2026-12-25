@@ -95,9 +95,7 @@
     <select id="preset">
       <option value="">Choose a starting point…</option>
     </select>
-    <div class="note" style="margin-top:10px">A <b>ring</b> of starting points, evenly spaced on the circle |z₀| = ρ (replaces the current orbits):</div>
-    <div class="row"><label>ρ</label><input type="number" id="ringR" value="1" step="0.05" min="0"><span class="note" style="margin:0 0 0 6px">points</span><input type="number" id="ringN" value="8" min="2" max="8" step="1" style="width:52px"></div>
-    <div class="row"><button class="btn" id="ringGo">Add ring</button><button class="btn" id="clearAll">Clear all orbits</button></div>
+    <div class="row" style="margin-top:8px"><button class="btn" id="clearAll">Clear all orbits</button></div>
 
     <div class="subhead">Show</div>
     <div class="checks">
@@ -115,7 +113,6 @@
         <li>Click an orbit in the list to show its table of iterates.</li>
         <li><b>Scroll</b> to zoom, <b>drag</b> empty space to pan; ⌂ goes back to the starting view.</li>
         <li>Under the plane: <b>Unit circle</b>, <b>Julia set</b> (just the curve J) and <b>Shading</b> (the Fatou components, shaded by how fast orbits settle) can be revealed one at a time. All start off.</li>
-        <li><b>Add ring</b> puts evenly spaced starting points on the circle |z₀| = ρ: with c = 0 they all behave the same way; with other c, points at the same distance from 0 can behave differently.</li>
         <li>The "turns" column is the angle arg(zₙ)/2π, between 0 and 1. For z² on the unit circle it doubles each step (mod 1).</li>
       </ul>
     </details>
@@ -563,14 +560,6 @@ $("ciN").addEventListener("change", () => setC(S.cr, parseFloat($("ciN").value))
 $("c0").addEventListener("click", () => setC(0, 0));
 const TOGGLES = [["showCircle", "circle"], ["showJulia", "julia"], ["showR2", "r2"], ["showGrid", "grid"], ["showLabels", "labels"], ["shade", "shade"]];
 for (const [id, k] of TOGGLES) $(id).addEventListener("change", () => { S.show[k] = $(id).checked; if (LAYER) LAYER.julCv = null; refresh(); });
-$("ringGo").addEventListener("click", () => {
-  const r = parseFloat($("ringR").value), m = Math.max(2, Math.min(8, Math.round(+$("ringN").value) || 8));
-  if (!(r >= 0)) return;
-  stopPlay(); S.orbits = []; S.sel = -1;
-  for (let k = 0; k < m; k++) { const t = 2 * Math.PI * k / m; S.orbits.push({ x: Math.abs(Math.cos(t)) < 1e-15 ? 0 : r * Math.cos(t), y: Math.abs(Math.sin(t)) < 1e-15 ? 0 : r * Math.sin(t), color: COLORS[k] }); }
-  S.sel = 0; if (S.step !== null) S.step = 0;
-  refresh();
-});
 $("nIn").addEventListener("change", () => { const v = Math.round(+$("nIn").value); if (v > 0 && v <= 500) { S.N = v; if (S.step !== null) S.step = Math.min(S.step, v); refresh(); } else $("nIn").value = S.N; });
 
 /* ---------- state in the page address ---------- */
