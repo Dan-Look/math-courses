@@ -62,6 +62,15 @@
   tr.later td { opacity: .35; }
   #graph { display: block; }
   .credit { color: var(--muted); font-size: 12px; line-height: 1.5; }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; padding: 7px 8px; border-top: 1px solid var(--line); }
+  .chips .lab { color: var(--muted); font-size: 12px; margin-right: 2px; }
+  .chip { display: inline-flex; align-items: center; padding: 3px 11px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel2); color: var(--muted); font-size: 12.5px; cursor: pointer; user-select: none; }
+  .chip input { display: none; }
+  .chip:hover { border-color: var(--accent); }
+  .chip:has(input:checked) { background: var(--accent2); border-color: var(--accent2); color: #fff; }
+  #shadeKey { color: var(--muted); font-size: 12px; padding: 0 8px 7px; display: flex; flex-wrap: wrap; gap: 3px 12px; }
+  #shadeKey:empty { display: none; }
+  #shadeKey .sw { display: inline-block; width: 26px; height: 10px; border-radius: 2px; vertical-align: -1px; margin-right: 4px; border: 1px solid #0006; }
   @media (max-width: 1150px) { #main { flex-wrap: wrap; } #right { width: 100%; max-width: 720px; } }
 </style>
 </head>
@@ -86,21 +95,18 @@
     <select id="preset">
       <option value="">Choose a starting point…</option>
     </select>
-    <div class="row" style="margin-top:8px"><button class="btn" id="clearAll">Clear all orbits</button></div>
+    <div class="note" style="margin-top:10px">A <b>ring</b> of starting points, evenly spaced on the circle |z₀| = ρ (replaces the current orbits):</div>
+    <div class="row"><label>ρ</label><input type="number" id="ringR" value="1" step="0.05" min="0"><span class="note" style="margin:0 0 0 6px">points</span><input type="number" id="ringN" value="8" min="2" max="8" step="1" style="width:52px"></div>
+    <div class="row"><button class="btn" id="ringGo">Add ring</button><button class="btn" id="clearAll">Clear all orbits</button></div>
 
     <div class="subhead">Show</div>
     <div class="checks">
-      <label><input type="checkbox" id="showCircle"> Unit circle |z| = 1</label>
       <label><input type="checkbox" id="showR2"> Circle |z| = 2</label>
       <label><input type="checkbox" id="showGrid"> Grid</label>
       <label><input type="checkbox" id="showLabels"> Label iterates z₀, z₁, …</label>
     </div>
     <div class="row"><label>Iterates</label><input type="number" id="nIn" min="1" max="500" step="5"></div>
 
-    <details id="later"><summary>Later in the course</summary>
-      <div class="note">Shade every point of the plane by what its orbit does. Turn this on once the class is ready for <i>filled Julia sets</i>.</div>
-      <div class="checks"><label><input type="checkbox" id="shade"> Shade the plane: dark = orbit stays bounded, light = orbit escapes</label></div>
-    </details>
 
     <details><summary>How to use</summary>
       <ul class="help">
@@ -108,6 +114,8 @@
         <li>Step through all orbits together with ◀ ▶ (or the arrow keys); <kbd>Space</kbd> plays, <kbd>A</kbd> shows every iterate.</li>
         <li>Click an orbit in the list to show its table of iterates.</li>
         <li><b>Scroll</b> to zoom, <b>drag</b> empty space to pan; ⌂ goes back to the starting view.</li>
+        <li>Under the plane: <b>Unit circle</b>, <b>Julia set</b> (just the curve J) and <b>Shading</b> (the Fatou components, shaded by how fast orbits settle) can be revealed one at a time. All start off.</li>
+        <li><b>Add ring</b> puts evenly spaced starting points on the circle |z₀| = ρ: with c = 0 they all behave the same way; with other c, points at the same distance from 0 can behave differently.</li>
         <li>The "turns" column is the angle arg(zₙ)/2π, between 0 and 1. For z² on the unit circle it doubles each step (mod 1).</li>
       </ul>
     </details>
@@ -122,6 +130,12 @@
         <button class="btn" id="zOut" title="Zoom out">−</button><button class="btn" id="zIn" title="Zoom in">+</button><button class="btn" id="zHome" title="Starting view">⌂</button>
       </header>
       <canvas id="plane"></canvas>
+      <div class="chips"><span class="lab">Reveal</span>
+        <label class="chip" title="The circle |z| = 1"><input type="checkbox" id="showCircle">Unit circle</label>
+        <label class="chip" title="The Julia set J: the boundary between orbits that escape and orbits that stay bounded"><input type="checkbox" id="showJulia">Julia set</label>
+        <label class="chip" title="The Fatou components, shaded by how fast orbits settle down"><input type="checkbox" id="shade">Shading</label>
+      </div>
+      <div id="shadeKey"></div>
       <div class="steps">
         <button class="btn" id="stFirst" title="Back to z₀ (Home)">⏮</button>
         <button class="btn" id="stPrev" title="Previous iterate (←)">◀</button>
@@ -160,7 +174,8 @@ const S = {
   orbits: [],          // { x, y, color }
   sel: -1,
   step: 0,             // show z0..z_step; null = all
-  show: { circle: true, r2: false, grid: true, labels: true, shade: false },
+  show: { circle: false, julia: false, r2: false, grid: true, labels: true, shade: false },
+  quick: false,        // while c is being dragged, compute the picture at low resolution
 };
 const $ = (id) => document.getElementById(id);
 const sub = (k) => String(k).split("").map(t => "₀₁₂₃₄₅₆₇₈₉"[+t]).join("");
@@ -209,7 +224,7 @@ function fate(o) {
 
 /* ---------- plane canvas ---------- */
 const cv = $("plane"), ctx = cv.getContext("2d");
-let W = 600, DPR = 1, shadeImg = null, shadeKey = "";
+let W = 600, DPR = 1;
 const toPix = (x, y) => [(x - S.view.cx) / (2 * S.view.hw) * W + W / 2, -(y - S.view.cy) / (2 * S.view.hw) * W + W / 2];
 const toWorld = (px, py) => [S.view.cx + (px / W - 0.5) * 2 * S.view.hw, S.view.cy - (py / W - 0.5) * 2 * S.view.hw];
 
@@ -224,33 +239,94 @@ function layout() {
   $("planeCard").style.width = W + 2 + "px";
   const g = $("graph"), gw = right.clientWidth - 2;
   g.width = gw * DPR; g.height = 170 * DPR; g.style.width = gw + "px"; g.style.height = "170px";
-  shadeKey = "";
+  LAYER.key = "";
   draw();
 }
 
-function shadeLayer() {          // escape-time picture (only when turned on)
-  const key = [S.d, S.cr, S.ci, S.view.cx, S.view.cy, S.view.hw, W, DPR].join();
-  if (shadeImg && shadeKey === key) return shadeImg;
-  const w = Math.ceil(W * DPR / 1.5), c2 = document.createElement("canvas"); c2.width = c2.height = w;
-  const g = c2.getContext("2d"), img = g.createImageData(w, w), px = new Uint32Array(img.data.buffer);
-  const R2 = Math.max(4, S.cr * S.cr + S.ci * S.ci + 4), maxIt = 150;
+/* ---------- Julia set and Fatou components (computed only when revealed) ---------- */
+// the attracting cycle found by the critical point 0, if there is one
+function attractingCycle() {
+  let x = 0, y = 0;
+  for (let i = 0; i < 4000; i++) { [x, y] = f(x, y); if (x * x + y * y > 1e8) return null; }
+  const x0 = x, y0 = y, pts = [[x, y]];
+  for (let p = 1; p <= 64; p++) {
+    [x, y] = f(x, y);
+    if (Math.hypot(x - x0, y - y0) < 1e-9 * (1 + Math.hypot(x0, y0))) {
+      let lr = 1, li = 0;                                  // multiplier: product of f'(z) = d z^(d-1) over the cycle
+      for (const [a, b] of pts) { let pr = S.d, pi = 0; for (let k = 1; k < S.d; k++) { const t = pr * a - pi * b; pi = pr * b + pi * a; pr = t; } const t = lr * pr - li * pi; li = lr * pi + li * pr; lr = t; }
+      return Math.hypot(lr, li) < 1 ? { pts, period: p } : null;
+    }
+    pts.push([x, y]);
+  }
+  return null;
+}
+const ESC_STOPS = [[0, [10, 20, 52]], [0.3, [28, 64, 140]], [0.55, [35, 140, 190]], [0.78, [120, 215, 200]], [1, [255, 246, 214]]];
+const IN_STOPS = [[0, [70, 28, 8]], [0.35, [160, 70, 20]], [0.7, [235, 150, 60]], [1, [255, 236, 190]]];
+const grad = (stops, t) => { let k = 0; while (k < stops.length - 2 && t > stops[k + 1][0]) k++; const [t0, a] = stops[k], [t1, b] = stops[k + 1], u = Math.max(0, Math.min(1, (t - t0) / (t1 - t0))); return a.map((v, i) => v + (b[i] - v) * u | 0); };
+const LAYER = { key: "", w: 0, kind: null, t: null, jul: null, cyc: null, shadeCv: null, julCv: null };
+let fullTimer = 0;
+function computeLayer() {
+  const w = Math.min(820, Math.ceil(W * DPR / (S.quick ? 4 : 1.5)));
+  const key = [S.d, S.cr, S.ci, S.view.cx, S.view.cy, S.view.hw, W, w].join();
+  if (LAYER.key === key) return LAYER;
+  const N = w * w, kind = new Uint8Array(N), tt = new Float32Array(N), jul = new Uint8Array(N);
+  const cyc = attractingCycle(), cp = cyc ? cyc.pts : [], d = S.d, cr = S.cr, ci = S.ci;
+  const pix = 2 * S.view.hw / w, R2 = 1e10, maxIt = 400;
   for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) {
-    let [x, y] = toWorld((i + 0.5) * W / w, (j + 0.5) * W / w), n = 0;
-    for (; n < maxIt && x * x + y * y <= R2; n++) [x, y] = f(x, y);
-    let r, gg, b;
-    if (n >= maxIt) { r = 18; gg = 20; b = 26; }                         // stays bounded
-    else { const t = Math.min(1, Math.log1p(n) / Math.log(40)); r = 205 - 90 * t; gg = 215 - 80 * t; b = 230 - 40 * t; }   // escapes: light, darker when slow
-    px[j * w + i] = (255 << 24) | (b << 16) | (gg << 8) | r;
+    let [x, y] = toWorld((i + 0.5) * W / w, (j + 0.5) * W / w), dx = 1, dy = 0, n = 0, k0 = 2, out = 0;
+    for (; n < maxIt; n++) {
+      let pr = 1, pi = 0;                                  // z^(d-1)
+      for (let k = 1; k < d; k++) { const t = pr * x - pi * y; pi = pr * y + pi * x; pr = t; }
+      const ndx = d * (pr * dx - pi * dy), ndy = d * (pr * dy + pi * dx);   // derivative of the n-th iterate
+      const nx = pr * x - pi * y + cr, ny = pr * y + pi * x + ci;
+      x = nx; y = ny; dx = ndx; dy = ndy;
+      const m2 = x * x + y * y;
+      if (m2 > R2) { out = 1; break; }
+      if (cp.length) { for (const [a, b] of cp) { const ex = x - a, ey = y - b; if (ex * ex + ey * ey < 1e-8) { k0 = 1; break; } } if (k0 === 1) break; }
+    }
+    const q = j * w + i;
+    if (out) {
+      const m = Math.sqrt(x * x + y * y), dist = 0.5 * m * Math.log(m) / Math.hypot(dx, dy);   // distance estimate to J
+      const a = 1.3 - dist / pix; if (a > 0) jul[q] = Math.min(255, a * 255 | 0);     // anti-aliased curve, about one pixel wide
+      const nu = n + 1 - Math.log(Math.log(m) / Math.log(Math.sqrt(R2))) / Math.log(d);
+      kind[q] = 0; tt[q] = Math.min(1, Math.log1p(Math.max(0, nu)) / Math.log(60));
+    } else if (k0 === 1) { kind[q] = 1; tt[q] = Math.min(1, Math.log1p(n) / Math.log1p(90)); }
+    else kind[q] = 2;
+  }
+  Object.assign(LAYER, { key, w, kind, t: tt, jul, cyc, shadeCv: null, julCv: null });
+  if (S.quick) { clearTimeout(fullTimer); fullTimer = setTimeout(() => { S.quick = false; draw(); }, 250); }
+  return LAYER;
+}
+function layerCanvas(which) {
+  const L = computeLayer(), w = L.w;
+  if (L[which]) return L[which];
+  const cv2 = document.createElement("canvas"); cv2.width = cv2.height = w;
+  const g = cv2.getContext("2d"), img = g.createImageData(w, w), px = new Uint32Array(img.data.buffer);
+  for (let q = 0; q < w * w; q++) {
+    let c;
+    if (which === "shadeCv") c = L.kind[q] === 0 ? grad(ESC_STOPS, L.t[q]) : L.kind[q] === 1 ? grad(IN_STOPS, L.t[q]) : [24, 26, 32];
+    else { if (!L.jul[q]) continue; c = S.show.shade ? [0, 0, 0] : [255, 255, 255]; px[q] = (L.jul[q] << 24) | (c[2] << 16) | (c[1] << 8) | c[0]; continue; }
+    px[q] = (255 << 24) | (c[2] << 16) | (c[1] << 8) | c[0];
   }
   g.putImageData(img, 0, 0);
-  shadeImg = c2; shadeKey = key;
-  return c2;
+  return (L[which] = cv2);
+}
+let keyShown = false;
+function updateShadeKey() {
+  const el = $("shadeKey");
+  if (keyShown !== S.show.shade) { keyShown = S.show.shade; setTimeout(layout, 0); }   // the key line changes the card's height
+  if (!S.show.shade) { el.innerHTML = ""; return; }
+  const cyc = attractingCycle(), css = (st) => `linear-gradient(90deg,${st.map(([, c]) => `rgb(${c})`).join(",")})`;
+  el.innerHTML = `<span><span class="sw" style="background:${css(ESC_STOPS)}"></span>orbit escapes to ∞</span>`
+    + (cyc ? `<span><span class="sw" style="background:${css(IN_STOPS)}"></span>orbit approaches ${cyc.period === 1 ? `the attracting fixed point ${fmtC(cyc.pts[0][0], cyc.pts[0][1], 3)}` : `the attracting cycle of period ${cyc.period}`}</span>` : "")
+    + `<span>dark = fast, pale = slow</span>`;
 }
 
 function draw() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.fillStyle = "#101216"; ctx.fillRect(0, 0, W, W);
-  if (S.show.shade) { ctx.imageSmoothingEnabled = true; ctx.drawImage(shadeLayer(), 0, 0, W, W); }
+  if (S.show.shade) { ctx.imageSmoothingEnabled = true; ctx.drawImage(layerCanvas("shadeCv"), 0, 0, W, W); }
+  if (S.show.julia) { ctx.imageSmoothingEnabled = true; ctx.drawImage(layerCanvas("julCv"), 0, 0, W, W); }
   const v = S.view, scale = W / (2 * v.hw);
   // grid
   if (S.show.grid) {
@@ -361,7 +437,7 @@ function drawGraph() {
     pts.slice(0, k + 1).forEach(([x, y], n) => { c.beginPath(); c.arc(X(n), Y(Math.hypot(x, y)), 2, 0, 2 * Math.PI); c.fill(); });
   });
 }
-function refresh() { draw(); updatePanels(); updateFormula(); saveHash(); }
+function refresh() { draw(); updatePanels(); updateFormula(); updateShadeKey(); saveHash(); }
 function updateFormula() {
   const c = S.cr || S.ci ? ` + c,&nbsp; c = ${fmtC(S.cr, S.ci, 3)}` : "";
   $("formula").innerHTML = `f(z) = z<sup>${S.d}</sup>${c}`;
@@ -480,14 +556,21 @@ $("dDown").addEventListener("click", () => setD(S.d - 1));
 $("dUp").addEventListener("click", () => setD(S.d + 1));
 const syncC = () => { $("crS").value = S.cr; $("ciS").value = S.ci; if (document.activeElement !== $("crN")) $("crN").value = S.cr; if (document.activeElement !== $("ciN")) $("ciN").value = S.ci; };
 const setC = (r, i) => { if (isFinite(r)) S.cr = +(+r).toFixed(4); if (isFinite(i)) S.ci = +(+i).toFixed(4); syncC(); refresh(); };
-$("crS").addEventListener("input", () => setC(+$("crS").value, S.ci));
-$("ciS").addEventListener("input", () => setC(S.cr, +$("ciS").value));
+$("crS").addEventListener("input", () => { S.quick = true; setC(+$("crS").value, S.ci); });
+$("ciS").addEventListener("input", () => { S.quick = true; setC(S.cr, +$("ciS").value); });
 $("crN").addEventListener("change", () => setC(parseFloat($("crN").value), S.ci));
 $("ciN").addEventListener("change", () => setC(S.cr, parseFloat($("ciN").value)));
 $("c0").addEventListener("click", () => setC(0, 0));
-for (const [id, k] of [["showCircle", "circle"], ["showR2", "r2"], ["showGrid", "grid"], ["showLabels", "labels"], ["shade", "shade"]]) {
-  $(id).addEventListener("change", () => { S.show[k] = $(id).checked; refresh(); });
-}
+const TOGGLES = [["showCircle", "circle"], ["showJulia", "julia"], ["showR2", "r2"], ["showGrid", "grid"], ["showLabels", "labels"], ["shade", "shade"]];
+for (const [id, k] of TOGGLES) $(id).addEventListener("change", () => { S.show[k] = $(id).checked; if (LAYER) LAYER.julCv = null; refresh(); });
+$("ringGo").addEventListener("click", () => {
+  const r = parseFloat($("ringR").value), m = Math.max(2, Math.min(8, Math.round(+$("ringN").value) || 8));
+  if (!(r >= 0)) return;
+  stopPlay(); S.orbits = []; S.sel = -1;
+  for (let k = 0; k < m; k++) { const t = 2 * Math.PI * k / m; S.orbits.push({ x: Math.abs(Math.cos(t)) < 1e-15 ? 0 : r * Math.cos(t), y: Math.abs(Math.sin(t)) < 1e-15 ? 0 : r * Math.sin(t), color: COLORS[k] }); }
+  S.sel = 0; if (S.step !== null) S.step = 0;
+  refresh();
+});
 $("nIn").addEventListener("change", () => { const v = Math.round(+$("nIn").value); if (v > 0 && v <= 500) { S.N = v; if (S.step !== null) S.step = Math.min(S.step, v); refresh(); } else $("nIn").value = S.N; });
 
 /* ---------- state in the page address ---------- */
@@ -513,9 +596,8 @@ function loadHash() {
 /* ---------- start ---------- */
 loadHash();
 $("dIn").value = S.d; $("nIn").value = S.N; syncC();
-for (const [id, k] of [["showCircle", "circle"], ["showR2", "r2"], ["showGrid", "grid"], ["showLabels", "labels"], ["shade", "shade"]]) $(id).checked = S.show[k];
-if (S.show.shade) $("later").open = true;
-layout(); updatePanels(); updateFormula();
+for (const [id, k] of TOGGLES) $(id).checked = S.show[k];
+updateShadeKey(); layout(); updatePanels(); updateFormula();
 let rt = 0; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(layout, 120); });
 </script>
 </body>
