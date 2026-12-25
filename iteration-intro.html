@@ -53,7 +53,12 @@
   .orb .x { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 14px; padding: 0 2px; }
   .orb .x:hover { color: #fff; }
   .empty { color: var(--muted); font-size: 12px; padding: 6px 2px; }
-  #tableWrap { max-height: 300px; overflow-y: auto; }
+  #tableWrap { max-height: 300px; overflow: auto; }
+  .orb .coord { cursor: text; border-bottom: 1px dotted transparent; }
+  .orb .coord:hover { border-bottom-color: var(--muted); }
+  .orb.editing { flex-wrap: wrap; cursor: default; }
+  .orb input.ed { width: 84px; flex: none; padding: 2px 5px; font: inherit; font-size: 12px; }
+  .btn.mini { padding: 1px 7px; font-size: 11px; }
   table { width: 100%; border-collapse: collapse; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11.5px; }
   th { position: sticky; top: 0; background: var(--panel); color: var(--muted); font-weight: 500; text-align: right; padding: 4px 6px; border-bottom: 1px solid var(--line); }
   td { text-align: right; padding: 2px 6px; white-space: nowrap; }
@@ -91,7 +96,7 @@
     <div class="row"><button class="btn" id="c0">Set c = 0</button></div>
 
     <div class="subhead">Starting points</div>
-    <div class="note">Click the plane to start an orbit (up to 8). Drag a starting point to move it. Or try one of these:</div>
+    <div class="note">Click the plane to start an orbit (up to 8). Drag a starting point to move it, or click its coordinates in the Orbits list to type them. Or try one of these:</div>
     <select id="preset">
       <option value="">Choose a starting point…</option>
     </select>
@@ -110,7 +115,7 @@
       <ul class="help">
         <li><b>Click</b> the plane to start an orbit; <b>drag</b> its starting point (the big dot) to move it.</li>
         <li>Step through all orbits together with ◀ ▶ (or the arrow keys); <kbd>Space</kbd> plays, <kbd>A</kbd> shows every iterate.</li>
-        <li>Click an orbit in the list to show its table of iterates.</li>
+        <li>Click an orbit in the list to show its table of iterates. Click its coordinates to type them: as x + yi, or switch to r and θ (θ as a fraction of a turn, so θ = 1/7 turn is the angle 2π/7). The arrow keys nudge a value; Enter finishes.</li>
         <li><b>Scroll</b> to zoom, <b>drag</b> empty space to pan; ⌂ goes back to the starting view.</li>
         <li>Under the plane: <b>Unit circle</b>, <b>Julia set</b> (just the curve J) and <b>Shading</b> (the Fatou components, shaded by how fast orbits settle) can be revealed one at a time. All start off.</li>
         <li>The "turns" column is the angle arg(zₙ)/2π, between 0 and 1. For z² on the unit circle it doubles each step (mod 1).</li>
@@ -170,6 +175,7 @@ const S = {
   view: { ...HOME },
   orbits: [],          // { x, y, color }
   sel: -1,
+  edit: -1, editPolar: false,   // the orbit whose coordinates are being typed in
   step: 0,             // show z0..z_step; null = all
   show: { circle: false, julia: false, r2: false, grid: true, labels: true, shade: false },
   quick: false,        // while c is being dragged, compute the picture at low resolution
@@ -392,11 +398,22 @@ function drawOrbit(o, selected) {
 }
 
 /* ---------- side panels ---------- */
-function updatePanels() {
+// one row of the Orbits list; the row being edited shows boxes for the coordinates (x + yi, or r and θ in turns)
+function orbitRow(o, i) {
+  const sw = `<span class="sw" style="background:${o.color}"></span>`;
+  if (i !== S.edit) return `<div class="orb${i === S.sel ? " sel" : ""}" data-i="${i}">${sw}<span class="coord" data-edit="${i}" title="Click to type the coordinates">z${sub(0)} = ${fmtC(o.x, o.y, 4)}</span><span class="fate">${fate(o)}</span><button class="x" data-del="${i}" title="Remove">✕</button></div>`;
+  const r = Math.hypot(o.x, o.y), t = ((Math.atan2(o.y, o.x) / (2 * Math.PI)) % 1 + 1) % 1;
+  // min sets where the arrow-key steps start counting from (otherwise the browser steps from the starting value)
+  const box = (k, v, st, tip) => `<input class="ed" data-k="${k}" type="number" step="${st}" min="${k === "r" ? 0 : -1000}" value="${+v.toFixed(6)}" title="${tip}">`;
+  const fields = S.editPolar
+    ? `r ${box("r", r, 0.01, "distance from 0")} θ ${box("t", t, 0.005, "angle, as a fraction of a full turn (0 to 1)")} turns`
+    : `${box("x", o.x, 0.01, "real part")} + ${box("y", o.y, 0.01, "imaginary part")} i`;
+  return `<div class="orb sel editing" data-i="${i}">${sw}z${sub(0)} = ${fields}<button class="btn mini" data-polar title="Switch between x + yi and polar form">${S.editPolar ? "x + yi" : "r, θ"}</button><button class="btn mini" data-done title="Done (Enter)">Done</button></div>`;
+}
+function updatePanels(keepList) {
   // orbit list
   const el = $("orbits");
-  el.innerHTML = S.orbits.length ? S.orbits.map((o, i) => `<div class="orb${i === S.sel ? " sel" : ""}" data-i="${i}"><span class="sw" style="background:${o.color}"></span>z${sub(0)} = ${fmtC(o.x, o.y, 4)}<span class="fate">${fate(o)}</span><button class="x" data-del="${i}" title="Remove">✕</button></div>`).join("")
-    : `<div class="empty">Click the plane to start an orbit.</div>`;
+  if (!keepList) el.innerHTML = S.orbits.length ? S.orbits.map(orbitRow).join("") : `<div class="empty">Click the plane to start an orbit.</div>`;
   // table for the selected orbit
   const o = S.orbits[S.sel];
   if (!o) { $("tableWrap").innerHTML = `<div class="empty" style="padding:8px">No orbit selected.</div>`; $("tableTitle").textContent = "Iterates"; }
@@ -445,7 +462,7 @@ function addOrbit(x, y) {
   const used = new Set(S.orbits.map(o => o.color));
   if (S.orbits.length >= 8) S.orbits.shift();
   const color = COLORS.find(c => !used.has(c)) || COLORS[S.orbits.length % COLORS.length];
-  S.orbits.push({ x, y, color }); S.sel = S.orbits.length - 1;
+  S.orbits.push({ x, y, color }); S.sel = S.orbits.length - 1; S.edit = -1;
   if (S.step !== null) S.step = 0;            // a new orbit starts at z0 alone
   stopPlay(); refresh();
 }
@@ -540,11 +557,30 @@ $("zIn").addEventListener("click", () => { S.view.hw /= 2; refresh(); });
 $("zOut").addEventListener("click", () => { S.view.hw *= 2; refresh(); });
 $("zHome").addEventListener("click", () => { S.view = { ...HOME }; refresh(); });
 $("orbits").addEventListener("click", (e) => {
+  if (e.target.closest("input")) return;
+  if (e.target.closest("[data-done]")) { S.edit = -1; refresh(); return; }
+  if (e.target.closest("[data-polar]")) { S.editPolar = !S.editPolar; updatePanels(); const f = $("orbits").querySelector("input.ed"); if (f) f.focus(); return; }
+  const ed = e.target.closest("[data-edit]");
+  if (ed) { S.edit = S.sel = +ed.dataset.edit; refresh(); const f = $("orbits").querySelector("input.ed"); if (f) { f.focus(); f.select(); } return; }
   const del = e.target.closest("[data-del]");
-  if (del) { S.orbits.splice(+del.dataset.del, 1); S.sel = Math.min(S.sel, S.orbits.length - 1); refresh(); return; }
-  const row = e.target.closest("[data-i]"); if (row) { S.sel = +row.dataset.i; refresh(); }
+  if (del) { S.orbits.splice(+del.dataset.del, 1); S.sel = Math.min(S.sel, S.orbits.length - 1); S.edit = -1; refresh(); return; }
+  const row = e.target.closest("[data-i]"); if (row) { if (S.edit !== +row.dataset.i) S.edit = -1; S.sel = +row.dataset.i; refresh(); }
 });
-$("clearAll").addEventListener("click", () => { stopPlay(); S.orbits = []; S.sel = -1; S.step = 0; refresh(); });
+// typing in the coordinate boxes moves the starting point as you go
+$("orbits").addEventListener("input", (e) => {
+  const inp = e.target.closest("input.ed"); if (!inp || S.edit < 0) return;
+  const row = inp.closest(".orb"), val = (k) => { const f = row.querySelector(`input[data-k="${k}"]`); return f ? parseFloat(f.value) : NaN; }, o = S.orbits[S.edit];
+  let x, y;
+  if (S.editPolar) { const r = val("r"), t = val("t"); if (!isFinite(r) || !isFinite(t)) return; x = r * Math.cos(2 * Math.PI * t); y = r * Math.sin(2 * Math.PI * t); if (Math.abs(x) < 1e-15) x = 0; if (Math.abs(y) < 1e-15) y = 0; }
+  else { x = val("x"); y = val("y"); if (!isFinite(x) || !isFinite(y)) return; }
+  o.x = x; o.y = y;
+  draw(); updatePanels(true); saveHashSoon();
+});
+$("orbits").addEventListener("keydown", (e) => {
+  if (!e.target.closest("input.ed")) return;
+  if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); S.edit = -1; refresh(); }
+});
+$("clearAll").addEventListener("click", () => { stopPlay(); S.orbits = []; S.sel = -1; S.edit = -1; S.step = 0; refresh(); });
 
 /* ---------- map controls ---------- */
 const setD = (v) => { S.d = Math.max(2, Math.min(6, Math.round(v) || 2)); $("dIn").value = S.d; refresh(); };
