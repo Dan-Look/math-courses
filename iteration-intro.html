@@ -100,7 +100,7 @@
     <select id="preset">
       <option value="">Choose a starting point…</option>
     </select>
-    <div class="row" style="margin-top:8px"><button class="btn" id="clearAll">Clear all orbits</button></div>
+    <div class="row" style="margin-top:8px"><button class="btn" id="clearAll" title="Remove every starting point">Remove all seeds</button></div>
 
     <div class="subhead">Show</div>
     <div class="checks">
@@ -115,6 +115,7 @@
       <ul class="help">
         <li><b>Click</b> the plane to start an orbit; <b>drag</b> its starting point (the big dot) to move it.</li>
         <li>Step through all orbits together with ◀ ▶ (or the arrow keys); <kbd>Space</kbd> plays, <kbd>A</kbd> shows every iterate.</li>
+        <li><b>Seeds only</b> (or <kbd>Home</kbd>) hides the orbits but keeps the starting points: move or retype a seed, then step or press All to reveal its orbit again.</li>
         <li>Click an orbit in the list to show its table of iterates. Click its coordinates to type them: as x + yi, or switch to r and θ (θ as a fraction of a turn, so θ = 1/7 turn is the angle 2π/7). The arrow keys nudge a value; Enter finishes.</li>
         <li><b>Scroll</b> to zoom, <b>drag</b> empty space to pan; ⌂ goes back to the starting view.</li>
         <li>Under the plane: <b>Unit circle</b>, <b>Julia set</b> (just the curve J) and <b>Shading</b> (the Fatou components, shaded by how fast orbits settle) can be revealed one at a time. All start off.</li>
@@ -139,7 +140,7 @@
       </div>
       <div id="shadeKey"></div>
       <div class="steps">
-        <button class="btn" id="stFirst" title="Back to z₀ (Home)">⏮</button>
+        <button class="btn" id="stFirst" title="Hide the orbits, keep the seeds z₀ (Home)">Seeds only</button>
         <button class="btn" id="stPrev" title="Previous iterate (←)">◀</button>
         <button class="btn" id="stNext" title="Next iterate (→)">▶</button>
         <button class="btn" id="stPlay" title="Play / pause (Space)">Play</button>
@@ -401,7 +402,7 @@ function drawOrbit(o, selected) {
 // one row of the Orbits list; the row being edited shows boxes for the coordinates (x + yi, or r and θ in turns)
 function orbitRow(o, i) {
   const sw = `<span class="sw" style="background:${o.color}"></span>`;
-  if (i !== S.edit) return `<div class="orb${i === S.sel ? " sel" : ""}" data-i="${i}">${sw}<span class="coord" data-edit="${i}" title="Click to type the coordinates">z${sub(0)} = ${fmtC(o.x, o.y, 4)}</span><span class="fate">${fate(o)}</span><button class="x" data-del="${i}" title="Remove">✕</button></div>`;
+  if (i !== S.edit) return `<div class="orb${i === S.sel ? " sel" : ""}" data-i="${i}">${sw}<span class="coord" data-edit="${i}" title="Click to type the coordinates">z${sub(0)} = ${fmtC(o.x, o.y, 4)}</span><span class="fate"></span><button class="x" data-del="${i}" title="Remove">✕</button></div>`;
   const r = Math.hypot(o.x, o.y), t = ((Math.atan2(o.y, o.x) / (2 * Math.PI)) % 1 + 1) % 1;
   // min sets where the arrow-key steps start counting from (otherwise the browser steps from the starting value)
   const box = (k, v, st, tip) => `<input class="ed" data-k="${k}" type="number" step="${st}" min="${k === "r" ? 0 : -1000}" value="${+v.toFixed(6)}" title="${tip}">`;
@@ -420,16 +421,16 @@ function updatePanels(keepList) {
   else {
     const { pts, escaped } = orbit(o), k = S.step === null ? pts.length - 1 : Math.min(S.step, pts.length - 1);
     $("tableTitle").innerHTML = `Iterates of z${sub(0)} = ${fmtC(o.x, o.y, 4)}`;
-    const rows = pts.map(([x, y], n) => {
+    const rows = pts.slice(0, S.step === null ? pts.length : k + 1).map(([x, y], n) => {
       const r = Math.hypot(x, y), turns = ((Math.atan2(y, x) / (2 * Math.PI)) % 1 + 1) % 1;
       return `<tr class="${n === k && S.step !== null ? "cur" : n > k ? "later" : ""}"><td>z${sub(n)}</td><td>${fmtC(x, y, 5)}</td><td>${fmt(r, 5)}</td><td>${r < 1e-12 ? "—" : fmt(turns, 5)}</td></tr>`;
-    }).join("") + (escaped ? `<tr><td>…</td><td colspan="3">|z| keeps growing → ∞</td></tr>` : "");
+    }).join("") + "";
     $("tableWrap").innerHTML = `<table><thead><tr><th>n</th><th>zₙ</th><th>|zₙ|</th><th title="arg(zₙ)/2π, between 0 and 1">turns</th></tr></thead><tbody>${rows}</tbody></table>`;
     const cur = $("tableWrap").querySelector("tr.cur"); if (cur) cur.scrollIntoView({ block: "nearest" });
   }
   // step readout
   const maxLen = Math.max(0, ...S.orbits.map(o => orbit(o).pts.length - 1));
-  $("stRead").innerHTML = !S.orbits.length ? "" : S.step === null ? `all iterates (up to z${sub(maxLen)})` : `showing z${sub(0)} … <b>z${sub(S.step)}</b>`;
+  $("stRead").innerHTML = !S.orbits.length ? "" : S.step === null ? `all iterates (up to z${sub(maxLen)})` : (S.step === 0 ? `seeds only (z${sub(0)})` : `showing z${sub(0)} … <b>z${sub(S.step)}</b>`);
   drawGraph();
 }
 function drawGraph() {
